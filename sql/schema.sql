@@ -1,0 +1,34 @@
+CREATE DATABASE IF NOT EXISTS home_hub CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE home_hub;
+
+CREATE TABLE IF NOT EXISTS users (
+  id            INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  name          VARCHAR(80)  NOT NULL,
+  email         VARCHAR(190) NOT NULL UNIQUE,
+  password_hash VARCHAR(100) NOT NULL,
+  created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS products (
+  id           VARCHAR(40)  NOT NULL PRIMARY KEY,
+  name         VARCHAR(150) NOT NULL,
+  category     VARCHAR(40)  NOT NULL,
+  icon         VARCHAR(40)  NOT NULL,
+  watt         INT UNSIGNED NOT NULL,
+  spec         VARCHAR(80)  NOT NULL,
+  description  TEXT         NOT NULL,
+  price        INT UNSIGNED NOT NULL,
+  strike_price INT UNSIGNED NULL,
+  stock        INT UNSIGNED NOT NULL DEFAULT 0,
+  sort_order   INT UNSIGNED NOT NULL DEFAULT 0
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS cart_items (
+  user_id    INT UNSIGNED NOT NULL,
+  product_id VARCHAR(40)  NOT NULL,
+  qty        INT UNSIGNED NOT NULL DEFAULT 1,
+  updated_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, product_id),
+  CONSTRAINT fk_cart_user    FOREIGN KEY (user_id)    REFERENCES users(id)    ON DELETE CASCADE,
+  CONSTRAINT fk_cart_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+) ENGINE=InnoDB;

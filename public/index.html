@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>HOME HUB</title>
+ <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=Montserrat:wght@700&family=Public+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="pmagang.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-rice" viewBox="0 0 48 48"><path d="M8 22h32v14a6 6 0 0 1-6 6H14a6 6 0 0 1-6-6z"/><path d="M10 22a14 10 0 0 1 28 0"/><path d="M22 10h4"/></symbol>
+  <symbol id="i-airfryer" viewBox="0 0 48 48"><rect x="10" y="6" width="28" height="36" rx="8"/><circle cx="24" cy="27" r="8"/><path d="M18 12h12"/></symbol>
+  <symbol id="i-blender" viewBox="0 0 48 48"><path d="M14 6h20l-3 24H17z"/><rect x="16" y="30" width="16" height="12" rx="3"/><path d="M12 6h24"/></symbol>
+  <symbol id="i-induction" viewBox="0 0 48 48"><rect x="6" y="16" width="36" height="16" rx="3"/><circle cx="24" cy="24" r="5"/><path d="M36 24h.01"/></symbol>
+  <symbol id="i-microwave" viewBox="0 0 48 48"><rect x="5" y="12" width="38" height="24" rx="3"/><rect x="11" y="17" width="19" height="14" rx="1"/><path d="M36 18h.01M36 24h.01M36 30h.01"/></symbol>
+  <symbol id="i-dispenser" viewBox="0 0 48 48"><rect x="14" y="4" width="20" height="40" rx="3"/><path d="M19 14h10M21 22v6M27 22v6M20 36h8"/></symbol>
+  <symbol id="i-fan" viewBox="0 0 48 48"><circle cx="24" cy="18" r="13"/><circle cx="24" cy="18" r="2"/><path d="M24 31v11M16 42h16M24 16c-4-6-9-4-9 0M26 18c6-1 7 4 3 6M23 20c-3 5 1 8 4 5"/></symbol>
+  <symbol id="i-ac" viewBox="0 0 48 48"><rect x="5" y="10" width="38" height="16" rx="4"/><path d="M11 20h26M14 32c0 4 3 4 3 8M24 32c0 4 3 4 3 8M34 32c0 4 3 4 3 8"/></symbol>
+  <symbol id="i-fridge" viewBox="0 0 48 48"><rect x="12" y="4" width="24" height="40" rx="3"/><path d="M12 20h24M17 10v5M17 25v8"/></symbol>
+  <symbol id="i-washer" viewBox="0 0 48 48"><rect x="8" y="4" width="32" height="40" rx="4"/><circle cx="24" cy="27" r="10"/><path d="M14 11h6M33 11h1"/></symbol>
+  <symbol id="i-vacuum" viewBox="0 0 48 48"><circle cx="18" cy="34" r="9"/><circle cx="18" cy="34" r="3"/><path d="M26 30c8-2 14-8 14-22M36 8h8"/></symbol>
+  <symbol id="i-iron" viewBox="0 0 48 48"><path d="M6 34h36c0-10-6-18-16-18H16c-6 0-10 6-10 18z"/><path d="M6 39h36M16 25h10"/></symbol>
+</svg>
+
+<header class="top band">
+  <div class="wrap">
+    <a class="brand" href="#atas">
+    <img src="Logo.png" alt="Logo Home Hub">
+    Home<span>Hub</span>
+    </a>
+    <nav class="nav" aria-label="Navigasi utama">
+      <a href="#produk">Produk</a>
+      <a href="#panduan">Panduan memilih</a>
+      <a href="#kalkulator">Kalkulator listrik</a>
+      <a href="#perawatan">Perawatan</a>
+    </nav>
+    <div class="top-actions">
+      <span class="user-hello" id="user-hello" hidden></span>
+      <button class="auth-btn" id="open-auth" type="button">Masuk</button>
+      <button class="cart-btn" id="open-cart" type="button" aria-label="Buka keranjang">Keranjang <span class="n" id="cart-n">0</span></button>
+    </div>
+  </div>
+</header>
+
+<main id="atas">
+  <section class="hero band">
+    <div class="wrap">
+      <h1>Pilihan Cerdas untuk Rumah Nyaman dan Hemat Listrik</h1>
+      <p class="lead">Setiap produk mencantumkan daya dalam Watt dan kapasitasnya. Bandingkan dulu, hitung biaya listriknya per bulan, baru pilih yang pas untuk keluarga Anda.</p>
+      <div class="search">
+        <input id="q" type="search" placeholder="Cari rice cooker, kulkas, mesin cuci..." aria-label="Cari produk" autocomplete="off">
+      </div>
+      <p class="sample-note">Pilih Barang Sesuai Keperluan Anda.</p>
+    </div>
+  </section>
+
+  <section class="catalog band" id="produk">
+    <div class="wrap">
+      <div class="toolbar">
+        <div class="chips" id="chips" role="group" aria-label="Kategori"></div>
+        <label class="sort">Urutkan
+          <select id="sort">
+            <option value="rek">Rekomendasi</option>
+            <option value="murah">Harga terendah</option>
+            <option value="mahal">Harga tertinggi</option>
+            <option value="watt">Daya terendah</option>
+          </select>
+        </label>
+      </div>
+      <div class="grid" id="grid" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="info band" id="panduan">
+    <div class="wrap cols">
+      <div>
+        <h2>Panduan memilih ukuran</h2>
+        <p class="sub">Ukuran yang terlalu besar boros listrik, yang terlalu kecil cepat rusak karena bekerja terus. Pakai patokan ini sebagai titik awal.</p>
+        <div class="guide">
+          <details open>
+            <summary>AC: berapa PK untuk ruangan Anda</summary>
+            <ul>
+              <li>1/2 PK untuk ruangan sampai sekitar 10 m²</li>
+              <li>3/4 PK untuk 10 sampai 15 m²</li>
+              <li>1 PK untuk 15 sampai 20 m²</li>
+              <li>1,5 PK untuk 20 sampai 30 m²</li>
+            </ul>
+            <p>Tambah satu tingkat bila ruangan terkena matahari sore atau banyak peralatan elektronik menyala.</p>
+          </details>
+          <details>
+            <summary>Mesin cuci: kapasitas kilogram</summary>
+            <p>Mesin 7 sampai 8 kg cukup untuk keluarga 3 sampai 4 orang yang mencuci beberapa kali seminggu. Isi sekitar tiga perempat tabung agar putaran bersih dan motor tidak terbebani.</p>
+          </details>
+          <details>
+            <summary>Kulkas: liter per anggota keluarga</summary>
+            <p>Hitung kasar 80 sampai 100 liter per orang. Kulkas dua pintu 200 liter pas untuk 2 sampai 3 orang. Kulkas yang terisi sekitar dua pertiga bekerja paling efisien.</p>
+          </details>
+          <details>
+            <summary>Rice cooker dan air fryer</summary>
+            <p>Rice cooker 1,8 liter melayani 4 sampai 6 orang. Air fryer 4 sampai 5 liter cukup untuk satu keluarga kecil, tetapi dayanya besar (sekitar 1.500 W), jadi jangan dipakai bersamaan dengan alat berdaya tinggi lain pada satu stopkontak.</p>
+          </details>
+          <details>
+            <summary>Cek daya listrik rumah sebelum membeli</summary>
+            <p>Jumlahkan daya semua alat yang biasa menyala bersamaan. Rumah berdaya 900 VA kira-kira kuat sekitar 700 sampai 800 W untuk beban bersamaan. Bila total lebih besar, listrik bisa turun.</p>
+          </details>
+        </div>
+      </div>
+
+      <div id="kalkulator">
+        <h2>Kalkulator biaya listrik</h2>
+        <p class="sub">Pilih alat, isi lama pemakaian, dan lihat perkiraan tambahan tagihan listrik per bulan.</p>
+        <div class="calc">
+          <label for="c-prod">Alat
+            <select id="c-prod"></select>
+          </label>
+          <div class="row">
+            <label for="c-hours">Jam pakai per hari
+              <input id="c-hours" type="number" min="0" max="24" step="0.5" value="4" inputmode="decimal">
+            </label>
+            <label for="c-tarif">Tarif per kWh (Rp)
+              <input id="c-tarif" type="number" min="0" step="1" value="1445" inputmode="numeric">
+            </label>
+          </div>
+          <div class="result">
+            <div class="big mono" id="c-cost">Rp 0</div>
+            <div class="meta mono" id="c-meta"></div>
+          </div>
+          <p class="note">Masukkan tarif listrik sesuai tagihan rumah Anda. Perlu diingat, biaya yang ditampilkan hanyalah perkiraan penggunaan listrik.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="tips band" id="perawatan">
+    <div class="wrap">
+      <h2>Jadwal perawatan supaya awet</h2>
+      <div class="tip-grid">
+        <div class="tip">
+          <h3>Filter AC</h3>
+          <p>Debu pada filter membuat kompresor bekerja lebih keras dan tagihan naik. Lepas, bilas air, keringkan di tempat teduh.</p>
+          <div class="when">Setiap 1 sampai 3 bulan</div>
+        </div>
+        <div class="tip">
+          <h3>Mesin cuci</h3>
+          <p>Bersihkan filter serabut dan jalankan satu siklus kosong dengan air panas agar tabung tidak berbau.</p>
+          <div class="when">Setiap bulan</div>
+        </div>
+        <div class="tip">
+          <h3>Kulkas</h3>
+          <p>Lap karet pintu dan pastikan menutup rapat. Cairkan bunga es bila lebih tebal dari satu jari.</p>
+          <div class="when">Setiap 3 bulan</div>
+        </div>
+        <div class="tip">
+          <h3>Setrika uap</h3>
+          <p>Gunakan air bersih dan kosongkan tangki setelah dipakai agar kerak kapur tidak menyumbat lubang uap.</p>
+          <div class="when">Setiap selesai pakai</div>
+        </div>
+        <div class="tip">
+          <h3>Rice cooker</h3>
+          <p>Cuci panci dalam dengan spons lembut agar lapisan anti lengket tidak tergores. Lap lubang uap pada tutup.</p>
+          <div class="when">Setiap selesai pakai</div>
+        </div>
+        <div class="tip">
+          <h3>Vacuum cleaner</h3>
+          <p>Kosongkan wadah debu sebelum penuh dan cuci filter agar daya hisap tidak turun.</p>
+          <div class="when">Setiap 2 sampai 4 minggu</div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="band">
+  <div class="wrap">
+    <div><b>Home Hub</b> · toko alat elektronik rumah tangga</div>
+    <div>Pembayaran lewat QRIS, dan e-wallet (DANA, GoPay).</div>
+  </div>
+</footer>
+
+<div class="scrim" id="scrim" hidden></div>
+
+<aside class="panel" id="cart" role="dialog" aria-modal="true" aria-label="Keranjang belanja" hidden>
+  <header>
+    <h2>Keranjang</h2>
+    <button class="x" id="close-cart" type="button" aria-label="Tutup keranjang">✕</button>
+  </header>
+  <div class="items" id="items"></div>
+  <div class="sum">
+    <div class="tot"><span>Subtotal</span><b id="subtotal">Rp 0</b></div>
+    <textarea id="order-text" rows="6" readonly aria-label="Ringkasan pesanan"></textarea>
+    <button class="btn pri" id="copy-order" type="button">Pesan Sekarang</button>
+    <p class="contact">Bayar lewat QRIS, atau e-wallet, lalu kirim bukti pembayaran agar pesanan segera diproses.</p>
+  </div>
+</aside>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Detail produk" hidden></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<div class="scrim" id="auth-scrim" hidden></div>
+<div class="modal auth-modal" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title" hidden>
+  <div class="auth-top">
+    <h2 id="auth-title">Masuk ke Home Hub</h2>
+    <button class="x" id="close-auth" type="button" aria-label="Tutup">✕</button>
+  </div>
+  <div class="auth-tabs" role="tablist" aria-label="Pilih masuk atau daftar">
+    <button class="auth-tab" type="button" role="tab" data-mode="login" aria-selected="true">Masuk</button>
+    <button class="auth-tab" type="button" role="tab" data-mode="register" aria-selected="false">Daftar</button>
+  </div>
+  <form class="auth-form" id="auth-form" novalidate>
+    <label id="field-name" hidden>Nama lengkap
+      <input type="text" name="name" autocomplete="name" maxlength="80">
+    </label>
+    <label>Email
+      <input type="email" name="email" autocomplete="email" maxlength="190" required>
+    </label>
+    <label>Kata sandi
+      <input type="password" name="password" autocomplete="current-password" maxlength="72" required>
+      <span class="auth-hint" id="pw-hint" hidden>Minimal 8 karakter.</span>
+    </label>
+    <p class="auth-error" id="auth-error" role="alert" hidden></p>
+    <button class="btn pri" id="auth-submit" type="submit">Masuk</button>
+  </form>
+</div>
+
+<script src="pmagang.js"></script>
+<script src="auth-ui.js"></script>
+</body>
+</html>
