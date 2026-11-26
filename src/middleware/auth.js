@@ -13,7 +13,11 @@ function cookieOptions() {
 }
 
 function signToken(user) {
-  return jwt.sign({ sub: user.id }, process.env.JWT_SECRET, { expiresIn: '7d' });
+  return jwt.sign(
+    { sub: user.id, role: user.role || 'customer' },
+    process.env.JWT_SECRET,
+    { expiresIn: '7d' }
+  );
 }
 
 function requireAuth(req, res, next) {
@@ -22,6 +26,7 @@ function requireAuth(req, res, next) {
   try {
     const payload = jwt.verify(token, process.env.JWT_SECRET);
     req.userId = payload.sub;
+    req.userRole = payload.role || 'customer';
     next();
   } catch {
     res.clearCookie(COOKIE_NAME);
@@ -29,4 +34,13 @@ function requireAuth(req, res, next) {
   }
 }
 
-module.exports = { COOKIE_NAME, cookieOptions, signToken, requireAuth };
+function requireAdmin(req, res, next) {
+  requireAuth(req, res, () => {
+    if (req.userRole !== 'admin') {
+      return res.status(403).json({ error: 'Akses ditolak. Fitur ini khusus untuk Admin.' });
+    }
+    next();
+  });
+}
+
+module.exports = { COOKIE_NAME, cookieOptions, signToken, requireAuth, requireAdmin };

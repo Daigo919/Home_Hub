@@ -38,6 +38,8 @@
     </nav>
     <div class="top-actions">
       <span class="user-hello" id="user-hello" hidden></span>
+      <button class="btn-top" id="open-orders" type="button" hidden>Pesanan Saya</button>
+      <button class="btn-top btn-admin" id="open-admin" type="button" hidden>⚙ Panel Admin</button>
       <button class="auth-btn" id="open-auth" type="button">Masuk</button>
       <button class="cart-btn" id="open-cart" type="button" aria-label="Buka keranjang">Keranjang <span class="n" id="cart-n">0</span></button>
     </div>
@@ -224,7 +226,150 @@
   </form>
 </div>
 
+<!-- Modal Checkout -->
+<div class="modal store-modal" id="checkout-modal" role="dialog" aria-modal="true" aria-labelledby="checkout-title" hidden>
+  <div class="modal-head">
+    <h2 id="checkout-title">Checkout Pesanan</h2>
+    <button class="x close-modal-btn" type="button" aria-label="Tutup">✕</button>
+  </div>
+  <div style="background:var(--soft); padding:0.8rem; border-radius:8px; margin-bottom:1rem;">
+    <div style="font-weight:600; margin-bottom:0.4rem; font-size:0.95rem;">Ringkasan Barang</div>
+    <div id="checkout-items-summary" style="max-height:140px; overflow-y:auto;"></div>
+    <div style="border-top:1px solid var(--border); margin-top:0.5rem; padding-top:0.5rem; display:flex; justify-content:space-between; font-weight:700;">
+      <span>Total Pembayaran:</span>
+      <span class="mono" id="checkout-total" style="color:var(--navy);">Rp 0</span>
+    </div>
+  </div>
+  <form id="checkout-form" class="auth-form" novalidate>
+    <label>Alamat Lengkap Pengiriman
+      <textarea name="shippingAddress" rows="2" placeholder="Nama jalan, nomor rumah, RT/RW, kelurahan, kecamatan, kota, kode pos" required></textarea>
+    </label>
+    <label>Nomor Telepon / WhatsApp
+      <input type="tel" name="shippingPhone" placeholder="08xxxxxxxxxx" required>
+    </label>
+    <label>Metode Pembayaran
+      <select name="paymentMethod" required style="width:100%; padding:0.6rem; border:1px solid var(--border); border-radius:8px; font-family:inherit; background:var(--surface);">
+        <option value="transfer_bca">Transfer Bank BCA (123-456-7890 a.n PT Home Hub Indonesia)</option>
+        <option value="transfer_mandiri">Transfer Bank Mandiri (987-654-3210 a.n PT Home Hub Indonesia)</option>
+        <option value="transfer_bri">Transfer Bank BRI (112-233-4455 a.n PT Home Hub Indonesia)</option>
+        <option value="qris">QRIS (Gopay, OVO, Dana, ShopeePay, LinkAja)</option>
+      </select>
+    </label>
+    <label>Catatan Tambahan (Opsional)
+      <input type="text" name="notes" placeholder="Contoh: Titipkan di pos satpam bila tidak ada orang">
+    </label>
+    <p class="auth-error" id="checkout-error" role="alert" hidden></p>
+    <button class="btn pri" id="checkout-submit" type="submit" style="width:100%; margin-top:0.5rem;">Konfirmasi & Buat Pesanan</button>
+  </form>
+</div>
+
+<!-- Modal Pesanan Saya (Customer) -->
+<div class="modal store-modal modal-lg" id="orders-modal" role="dialog" aria-modal="true" aria-labelledby="orders-title" hidden>
+  <div class="modal-head">
+    <h2 id="orders-title">Pesanan Saya</h2>
+    <button class="x close-modal-btn" type="button" aria-label="Tutup">✕</button>
+  </div>
+  <div id="orders-list" style="max-height:65vh; overflow-y:auto; padding-right:0.25rem;"></div>
+</div>
+
+<!-- Modal Rincian Pesanan & Pembayaran -->
+<div class="modal store-modal modal-lg" id="order-detail-modal" role="dialog" aria-modal="true" aria-labelledby="order-detail-title" hidden>
+  <div class="modal-head">
+    <h2 id="order-detail-title">Rincian Pesanan</h2>
+    <button class="x close-modal-btn" type="button" aria-label="Tutup">✕</button>
+  </div>
+  <div id="order-detail-content" style="max-height:70vh; overflow-y:auto; padding-right:0.25rem;"></div>
+</div>
+
+<!-- Modal Panel Admin -->
+<div class="modal store-modal modal-xl" id="admin-modal" role="dialog" aria-modal="true" aria-labelledby="admin-title" hidden>
+  <div class="modal-head">
+    <h2 id="admin-title">Panel Pengelolaan Toko (Admin)</h2>
+    <button class="x close-modal-btn" type="button" aria-label="Tutup">✕</button>
+  </div>
+  <div class="auth-tabs" role="tablist" style="margin-bottom:1rem;">
+    <button class="auth-tab admin-tab" type="button" data-tab="orders" aria-selected="true">Kelola Pesanan & Pembayaran</button>
+    <button class="auth-tab admin-tab" type="button" data-tab="products" aria-selected="false">Kelola Katalog Produk</button>
+  </div>
+  
+  <div id="admin-tab-orders">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:0.5rem;">
+      <label style="margin:0; font-size:0.9rem; font-weight:600;">Filter Status:
+        <select id="admin-filter-status" style="padding:0.4rem 0.6rem; border:1px solid var(--border); border-radius:6px; margin-left:0.4rem;">
+          <option value="">Semua Status</option>
+          <option value="menunggu_pembayaran">Menunggu Pembayaran</option>
+          <option value="menunggu_konfirmasi">Menunggu Konfirmasi (Bukti Ada)</option>
+          <option value="diproses">Sedang Diproses</option>
+          <option value="selesai">Selesai</option>
+          <option value="dibatalkan">Dibatalkan</option>
+        </select>
+      </label>
+    </div>
+    <div id="admin-orders-list" style="max-height:60vh; overflow-y:auto;"></div>
+  </div>
+
+  <div id="admin-tab-products" hidden>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+      <p style="margin:0; font-size:0.9rem; color:var(--muted);">Kelola daftar produk, stok, daya watt, dan harga katalog.</p>
+      <button class="btn pri" id="open-add-product" type="button" style="padding:0.4rem 0.9rem; font-size:0.85rem;">+ Tambah Produk</button>
+    </div>
+    <div id="admin-products-list" style="max-height:60vh; overflow-y:auto;"></div>
+  </div>
+</div>
+
+<!-- Modal Form Tambah/Edit Produk -->
+<div class="modal store-modal" id="product-form-modal" role="dialog" aria-modal="true" aria-labelledby="product-form-title" hidden>
+  <div class="modal-head">
+    <h2 id="product-form-title">Tambah Produk Baru</h2>
+    <button class="x close-modal-btn" type="button" aria-label="Tutup">✕</button>
+  </div>
+  <form id="product-form" class="auth-form" novalidate style="max-height:70vh; overflow-y:auto; padding-right:0.25rem;">
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
+      <label>ID Produk (unik)
+        <input type="text" name="id" placeholder="misal: rice-cooker-2l" required>
+      </label>
+      <label>Kategori
+        <input type="text" name="category" placeholder="misal: Dapur, Pendingin" required>
+      </label>
+    </div>
+    <label>Nama Produk
+      <input type="text" name="name" placeholder="misal: Rice Cooker Digital 1.8L" required>
+    </label>
+    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:0.75rem;">
+      <label>Icon ID
+        <input type="text" name="icon" placeholder="i-rice, i-fan, i-fridge" required>
+      </label>
+      <label>Daya (Watt)
+        <input type="number" name="watt" min="0" placeholder="400" required>
+      </label>
+      <label>Stok
+        <input type="number" name="stock" min="0" placeholder="10" required>
+      </label>
+    </div>
+    <label>Spesifikasi Singkat
+      <input type="text" name="spec" placeholder="misal: 1.8 Liter · Panci Keramik" required>
+    </label>
+    <label>Deskripsi Lengkap
+      <textarea name="description" rows="3" placeholder="Jelaskan fitur utama dan keunggulan produk..." required></textarea>
+    </label>
+    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:0.75rem;">
+      <label>Harga (Rp)
+        <input type="number" name="price" min="1000" placeholder="450000" required>
+      </label>
+      <label>Harga Coret (Rp opsional)
+        <input type="number" name="strikePrice" min="1000" placeholder="520000">
+      </label>
+      <label>Urutan Tampil
+        <input type="number" name="sortOrder" min="0" value="0">
+      </label>
+    </div>
+    <p class="auth-error" id="product-form-error" role="alert" hidden></p>
+    <button class="btn pri" type="submit" style="width:100%; margin-top:0.5rem;">Simpan Produk</button>
+  </form>
+</div>
+
 <script src="pmagang.js"></script>
 <script src="auth-ui.js"></script>
+<script src="store-ui.js"></script>
 </body>
 </html>
