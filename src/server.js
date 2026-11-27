@@ -3,6 +3,7 @@ const path = require('path');
 const express = require('express');
 const cookieParser = require('cookie-parser');
 const pool = require('./db');
+const { requireAdminPage } = require('./middleware/auth');
 
 if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
   console.error('JWT_SECRET belum diisi di file .env (minimal 32 karakter). Lihat README.md.');
@@ -30,6 +31,14 @@ app.use('/api/cart', require('./routes/cart'));
 app.use('/api/orders', require('./routes/orders'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api', (req, res) => res.status(404).json({ error: 'Endpoint tidak ditemukan.' }));
+
+// Halaman Admin hanya disajikan untuk sesi Admin yang sah.
+app.get(['/admin', '/admin.html'], requireAdminPage, (req, res) => {
+  res.sendFile(path.join(__dirname, '..', 'public', 'admin.html'));
+});
+
+// Bukti pembayaran lama di public/uploads tidak boleh diakses secara statis.
+app.use('/uploads', (req, res) => res.status(404).json({ error: 'Bukti pembayaran tidak ditemukan.' }));
 
 // Halaman web (front end) disajikan dari folder public/
 // Hanya isi folder ini yang bisa dibuka dari browser; .env dan kode server tidak ikut.

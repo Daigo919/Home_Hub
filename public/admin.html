@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Admin Dashboard — Home Hub</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=Montserrat:wght@700&family=Public+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="pmagang.css">
+  <style>
+    body { background: var(--bg); }
+    .admin-layout { display: flex; min-height: 100vh; }
+    .admin-sidebar {
+      width: 240px; background: var(--navy-deep); color: #c9d1e3;
+      padding: 1.5rem 1rem; display: flex; flex-direction: column; gap: 0.5rem;
+      position: fixed; top: 0; left: 0; bottom: 0; z-index: 50;
+    }
+    .admin-sidebar .brand { color: #fff; font-size: 1.2rem; margin-bottom: 1.5rem; text-decoration: none; display: flex; align-items: center; gap: 0.5rem; }
+    .admin-sidebar .brand span { color: var(--amber); }
+    .admin-sidebar .brand img { height: 36px; }
+    .admin-sidebar a, .admin-sidebar button.nav-item {
+      display: block; padding: 0.6rem 0.8rem; border-radius: 8px; color: #c9d1e3;
+      text-decoration: none; font-size: 0.9rem; font-weight: 500; border: none;
+      background: none; cursor: pointer; text-align: left; width: 100%;
+      font-family: inherit; transition: background 0.15s;
+    }
+    .admin-sidebar a:hover, .admin-sidebar button.nav-item:hover { background: rgba(255,255,255,0.1); color: #fff; }
+    .admin-sidebar a.active, .admin-sidebar button.nav-item.active { background: var(--amber); color: var(--navy); font-weight: 700; }
+    .admin-sidebar .sidebar-bottom { margin-top: auto; border-top: 1px solid rgba(255,255,255,0.15); padding-top: 1rem; }
+    .admin-sidebar .admin-info { font-size: 0.8rem; color: #8899b3; margin-bottom: 0.5rem; }
+
+    .admin-main { margin-left: 240px; flex: 1; padding: 2rem; }
+    .admin-header { margin-bottom: 2rem; }
+    .admin-header h1 { font-size: 1.6rem; margin: 0 0 0.25rem 0; }
+    .admin-header p { color: var(--muted); margin: 0; font-size: 0.9rem; }
+
+    .summary-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+    .summary-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 1.25rem; display: flex; flex-direction: column;
+    }
+    .summary-card .label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.4rem; }
+    .summary-card .value { font-size: 1.75rem; font-weight: 700; color: var(--navy); font-family: 'IBM Plex Mono', monospace; }
+    .summary-card .sub { font-size: 0.8rem; color: var(--muted); margin-top: 0.3rem; }
+    .summary-card.warn { border-left: 4px solid var(--amber); }
+    .summary-card.danger { border-left: 4px solid var(--danger); }
+    .summary-card.success { border-left: 4px solid #16a34a; }
+
+    .admin-section { display: none; }
+    .admin-section.active { display: block; }
+
+    .admin-toolbar {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 1rem; flex-wrap: wrap; gap: 0.75rem;
+    }
+
+    .admin-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; background: var(--surface); border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); }
+    .admin-table thead { background: var(--soft); }
+    .admin-table th, .admin-table td { padding: 0.7rem 0.8rem; text-align: left; }
+    .admin-table tbody tr { border-top: 1px solid var(--border); }
+    .admin-table tbody tr:hover { background: var(--soft); }
+
+    .order-card-admin {
+      border: 1px solid var(--border); border-radius: 10px; padding: 1.2rem;
+      margin-bottom: 1rem; background: var(--surface);
+    }
+
+    .admin-modal-overlay { position: fixed; inset: 0; background: rgba(15,27,56,0.55); z-index: 999; display: none; }
+    .admin-modal-overlay.active { display: block; }
+    .admin-detail-modal {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      background: var(--surface); border-radius: var(--radius); max-width: 800px;
+      width: 94vw; max-height: 90vh; overflow-y: auto; z-index: 1001;
+      box-shadow: 0 20px 40px rgba(15,27,56,0.3); padding: 1.5rem; display: none;
+    }
+    .admin-detail-modal.active { display: block; }
+
+    @media (max-width: 768px) {
+      .admin-sidebar { width: 100%; position: relative; padding: 1rem; flex-direction: row; flex-wrap: wrap; gap: 0.3rem; }
+      .admin-sidebar .brand { margin-bottom: 0.5rem; width: 100%; }
+      .admin-sidebar .sidebar-bottom { margin-top: 0; border-top: none; padding-top: 0; }
+      .admin-main { margin-left: 0; padding: 1rem; }
+      .summary-cards { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="admin-layout">
+  <!-- Sidebar -->
+  <nav class="admin-sidebar">
+    <a class="brand" href="/admin.html">
+      <img src="Logo.png" alt="Logo">Home<span>Hub</span>
+    </a>
+    <button class="nav-item active" data-section="dashboard" type="button">📊 Dashboard</button>
+    <button class="nav-item" data-section="orders" type="button">📦 Kelola Pesanan</button>
+    <button class="nav-item" data-section="products" type="button">🏷️ Kelola Produk</button>
+    <div class="sidebar-bottom">
+      <div class="admin-info" id="admin-info">Admin</div>
+      <a href="/">← Kembali ke Toko</a>
+      <button class="nav-item" id="admin-logout-btn" type="button" style="color:#fca5a5; margin-top:0.5rem;">🚪 Keluar</button>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="admin-main">
+    <!-- Dashboard Section -->
+    <section class="admin-section active" id="section-dashboard">
+      <div class="admin-header">
+        <h1>Dashboard</h1>
+        <p>Ringkasan toko dan pesanan Home Hub</p>
+      </div>
+      <div class="summary-cards" id="dashboard-cards">
+        <div class="summary-card"><div class="label">Memuat...</div><div class="value">—</div></div>
+      </div>
+    </section>
+
+    <!-- Orders Section -->
+    <section class="admin-section" id="section-orders">
+      <div class="admin-header">
+        <h1>Kelola Pesanan</h1>
+        <p>Lihat, verifikasi pembayaran, dan perbarui status pesanan pelanggan.</p>
+      </div>
+      <div class="admin-toolbar">
+        <label style="margin:0; font-size:0.9rem; font-weight:600;">Filter Status:
+          <select id="adm-filter-status" style="padding:0.4rem 0.6rem; border:1px solid var(--border); border-radius:6px; margin-left:0.4rem;">
+            <option value="">Semua Status</option>
+            <option value="menunggu_pembayaran">Menunggu Pembayaran</option>
+            <option value="menunggu_konfirmasi">Menunggu Konfirmasi</option>
+            <option value="diproses">Sedang Diproses</option>
+            <option value="selesai">Selesai</option>
+            <option value="dibatalkan">Dibatalkan</option>
+          </select>
+        </label>
+        <button class="btn pri" id="adm-refresh-orders" type="button" style="padding:0.4rem 0.9rem; font-size:0.85rem;">🔄 Refresh</button>
+      </div>
+      <div id="adm-orders-list"></div>
+    </section>
+
+    <!-- Products Section -->
+    <section class="admin-section" id="section-products">
+      <div class="admin-header">
+        <h1>Kelola Katalog Produk</h1>
+        <p>Tambah, edit, dan hapus produk dari katalog toko.</p>
+      </div>
+      <div class="admin-toolbar">
+        <p style="margin:0; font-size:0.9rem; color:var(--muted);">Kelola daftar produk, stok, daya watt, dan harga katalog.</p>
+        <button class="btn pri" id="adm-add-product" type="button" style="padding:0.4rem 0.9rem; font-size:0.85rem;">+ Tambah Produk</button>
+      </div>
+      <div id="adm-products-list"></div>
+    </section>
+  </main>
+</div>
+
+<!-- Overlay & Detail Modal -->
+<div class="admin-modal-overlay" id="adm-overlay"></div>
+
+<!-- Order Detail Modal -->
+<div class="admin-detail-modal" id="adm-order-detail-modal">
+  <div class="modal-head">
+    <h2>Rincian Pesanan</h2>
+    <button class="x adm-close-modal" type="button" aria-label="Tutup">✕</button>
+  </div>
+  <div id="adm-order-detail-content"></div>
+</div>
+
+<!-- Product Form Modal -->
+<div class="admin-detail-modal" id="adm-product-form-modal" style="max-width:560px;">
+  <div class="modal-head">
+    <h2 id="adm-product-form-title">Tambah Produk Baru</h2>
+    <button class="x adm-close-modal" type="button" aria-label="Tutup">✕</button>
+  </div>
+  <form id="adm-product-form" class="auth-form" novalidate style="max-height:70vh; overflow-y:auto; padding-right:0.25rem;">
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
+      <label>ID Produk (unik)
+        <input type="text" name="id" placeholder="misal: rice-cooker-2l" required>
+      </label>
+      <label>Kategori
+        <input type="text" name="category" placeholder="misal: Dapur, Pendingin" required>
+      </label>
+    </div>
+    <label>Nama Produk
+      <input type="text" name="name" placeholder="misal: Rice Cooker Digital 1.8L" required>
+    </label>
+    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:0.75rem;">
+      <label>Icon ID
+        <input type="text" name="icon" placeholder="i-rice, i-fan" required>
+      </label>
+      <label>Daya (Watt)
+        <input type="number" name="watt" min="0" placeholder="400" required>
+      </label>
+      <label>Stok
+        <input type="number" name="stock" min="0" placeholder="10" required>
+      </label>
+    </div>
+    <label>Spesifikasi Singkat
+      <input type="text" name="spec" placeholder="misal: 1.8 Liter · Panci Keramik" required>
+    </label>
+    <label>Deskripsi Lengkap
+      <textarea name="description" rows="3" placeholder="Jelaskan fitur utama dan keunggulan produk..." required></textarea>
+    </label>
+    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:0.75rem;">
+      <label>Harga (Rp)
+        <input type="number" name="price" min="1000" placeholder="450000" required>
+      </label>
+      <label>Harga Coret (opsional)
+        <input type="number" name="strikePrice" min="1000" placeholder="520000">
+      </label>
+      <label>Urutan Tampil
+        <input type="number" name="sortOrder" min="0" value="0">
+      </label>
+    </div>
+    <p class="auth-error" id="adm-product-form-error" role="alert" hidden></p>
+    <button class="btn pri" type="submit" style="width:100%; margin-top:0.5rem;">Simpan Produk</button>
+  </form>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="admin-ui.js"></script>
+</body>
+</html>

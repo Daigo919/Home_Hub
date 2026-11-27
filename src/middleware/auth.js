@@ -43,4 +43,19 @@ function requireAdmin(req, res, next) {
   });
 }
 
-module.exports = { COOKIE_NAME, cookieOptions, signToken, requireAuth, requireAdmin };
+function requireAdminPage(req, res, next) {
+  const token = req.cookies[COOKIE_NAME];
+  if (!token) return res.redirect('/');
+  try {
+    const payload = jwt.verify(token, process.env.JWT_SECRET);
+    if ((payload.role || 'customer') !== 'admin') return res.redirect('/');
+    req.userId = payload.sub;
+    req.userRole = payload.role;
+    next();
+  } catch {
+    res.clearCookie(COOKIE_NAME, cookieOptions());
+    res.redirect('/');
+  }
+}
+
+module.exports = { COOKIE_NAME, cookieOptions, signToken, requireAuth, requireAdmin, requireAdminPage };

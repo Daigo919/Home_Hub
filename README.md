@@ -26,6 +26,7 @@ Aplikasi toko online alat rumah tangga nyaman dan hemat listrik dengan front end
 4. **Pengelolaan Katalog oleh Admin**:
    - Menambah produk baru, mengubah rincian produk, harga diskon, daya listrik, dan stok.
    - Menghapus produk dengan proteksi integritas jika produk sudah tercatat pada pesanan pelanggan.
+   - Halaman Admin terpisah di `/admin` dengan ringkasan pesanan, stok, katalog, pembayaran, dan pengiriman.
 
 5. **Checkout, Pesanan, Pembayaran, dan Konfirmasi**:
    - Checkout menggunakan transaksi database atomik (`START TRANSACTION` & `FOR UPDATE`), memastikan pengurangan stok konsisten dan mencegah *race condition*.
@@ -35,6 +36,10 @@ Aplikasi toko online alat rumah tangga nyaman dan hemat listrik dengan front end
      - **Status Pesanan**: `menunggu_pembayaran` ➔ `menunggu_konfirmasi` ➔ `diproses` ➔ `selesai` (atau `dibatalkan`).
      - **Status Pembayaran**: `belum_dibayar` ➔ `menunggu_verifikasi` ➔ `disetujui` (atau `ditolak`).
    - Jika pesanan dibatalkan (oleh Customer atau Admin), stok produk otomatis dikembalikan ke inventaris secara atomik.
+   - Bukti pembayaran disimpan privat di `uploads/payment-proofs`, bukan di folder publik. Hanya pemilik pesanan dan Admin yang dapat membukanya.
+   - Pesanan tanpa pembayaran kedaluwarsa setelah 24 jam dan stok dikembalikan. Setelah bukti dikirim, pesanan menunggu pemeriksaan Admin tanpa kedaluwarsa otomatis.
+   - Status pengiriman disimpan terpisah (`belum_dikirim`, `dikirim`, `dalam_perjalanan`, `terkirim`) beserta kurir dan nomor resi; Admin memperbaruinya secara manual.
+   - Pembatalan pesanan yang pembayarannya sudah disetujui memerlukan pengembalian dana manual oleh Admin; sistem mencatat catatan tersebut dan tidak memproses refund otomatis.
 
 ---
 
@@ -47,8 +52,9 @@ home_hub/
 │   ├── pmagang.css         # Styling antarmuka & badges
 │   ├── pmagang.js          # Logika katalog & kalkulator listrik
 │   ├── auth-ui.js          # Logika UI autentikasi & verifikasi OTP
-│   ├── store-ui.js         # Logika UI checkout, pesanan, dan panel Admin
-│   ├── uploads/            # Direktori penyimpanan bukti pembayaran
+│   ├── store-ui.js         # Logika UI checkout dan pesanan Customer
+│   ├── admin.html          # Dashboard Admin terpisah
+│   ├── admin-ui.js         # Logika pengelolaan katalog, stok, pesanan, dan pembayaran
 │   └── Logo.png
 ├── src/                    # Back End Node.js Express
 │   ├── server.js           # Server utama & middleware
@@ -71,7 +77,9 @@ home_hub/
 ├── sql/
 │   ├── schema.sql          # Skema dasar database
 │   ├── seed_products.sql   # Data awal produk
-│   └── migration_v2.sql    # Migrasi tabel orders, payments, verifications, & roles
+│   ├── migration_v2.sql    # Migrasi orders, payments, verifikasi, dan role
+│   └── migration_v3.sql    # Kolom tracking pengiriman dan masa pembayaran
+├── uploads/payment-proofs/ # Bukti privat, dibuat otomatis dan diabaikan Git
 ├── .env.example            # Template konfigurasi environment
 └── package.json
 ```
@@ -88,7 +96,7 @@ home_hub/
 1. Pastikan servis **MySQL** di XAMPP Control Panel telah berjalan.
 2. Buat database atau impor skema awal melalui phpMyAdmin atau MySQL CLI:
    - Impor `sql/schema.sql`, lalu `sql/seed_products.sql`.
-3. Jalankan migrasi tabel baru (orders, payments, email_verifications, kolom role):
+3. Jalankan migrasi orders, pembayaran, verifikasi email, role, tracking, dan masa pembayaran:
    ```bash
    npm run migrate
    ```
@@ -129,6 +137,7 @@ npm install
 npm run dev
 ```
 Buka browser di **http://localhost:8080**.
+Admin diarahkan ke halaman terpisah di **http://localhost:8080/admin**. Untuk basis data lama, jalankan kembali `npm run migrate` agar kolom V3 ditambahkan.
 
 ---
 
@@ -166,16 +175,20 @@ Buka browser di **http://localhost:8080**.
 | GET | `/api/orders` | Melihat riwayat pesanan milik pengguna yang sedang login |
 | GET | `/api/orders/:id` | Melihat rincian pesanan, produk, dan status pembayaran |
 | POST | `/api/orders/:id/payment-proof` | Mengunggah bukti transfer (file `proofFile`) |
+| GET | `/api/orders/:id/payment-proof` | Membuka bukti milik sendiri; file tidak disajikan secara publik |
 | POST | `/api/orders/:id/cancel` | Membatalkan pesanan & mengembalikan stok produk |
 
 ### Manajemen Toko Admin (`/api/admin`) - *Khusus Role Admin*
 | Method | Endpoint | Deskripsi |
 |---|---|---|
 | GET | `/api/admin/products` | Melihat seluruh produk katalog |
+| GET | `/api/admin/dashboard` | Ringkasan pesanan, pendapatan, produk, dan stok rendah/habis |
 | POST | `/api/admin/products` | Menambahkan produk baru ke katalog |
 | PUT | `/api/admin/products/:id` | Mengubah informasi produk katalog |
 | DELETE | `/api/admin/products/:id` | Menghapus produk dari katalog (dengan validasi relasi) |
 | GET | `/api/admin/orders` | Melihat seluruh pesanan pelanggan (`?status=...`) |
 | GET | `/api/admin/orders/:id` | Melihat rincian lengkap pesanan & bukti transfer |
+| GET | `/api/admin/orders/:id/payment-proof` | Membuka bukti pembayaran khusus Admin |
 | POST | `/api/admin/orders/:id/verify-payment` | Menyetujui (`approve`) atau menolak (`reject`) bukti pembayaran |
 | PATCH | `/api/admin/orders/:id/status` | Memperbarui status alur pesanan (`diproses`, `selesai`, `dibatalkan`) |
+| PATCH | `/api/admin/orders/:id/shipping` | Memperbarui kurir, nomor resi, dan status pengiriman manual |

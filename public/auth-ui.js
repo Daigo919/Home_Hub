@@ -173,6 +173,7 @@
       } else if (data.user) {
         closeAuth();
         await setUser(data.user);
+        if (data.user.role === 'admin') window.location.replace('/admin');
         showToast(`Halo, ${data.user.name}!`);
       }
     } catch (err) {
@@ -206,6 +207,7 @@
       });
       closeAuth();
       await setUser(data.user);
+      if (data.user.role === 'admin') window.location.replace('/admin');
       showToast(`Verifikasi berhasil! Selamat datang, ${data.user.name}.`);
     } catch (err) {
       showError(err.message, true);

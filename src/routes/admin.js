@@ -1,4 +1,6 @@
 const express = require('express');
+const path = require('path');
+const fs = require('fs/promises');
 const pool = require('../db');
 const { requireAdmin } = require('../middleware/auth');
 
@@ -6,6 +8,69 @@ const router = express.Router();
 
 // Semua rute di bawah ini wajib role Admin
 router.use(requireAdmin);
+
+const privateUploadDir = path.join(__dirname, '..', '..', 'uploads', 'payment-proofs');
+
+async function expirePendingOrders() {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [orders] = await conn.query(
+      `SELECT id FROM orders WHERE status = 'menunggu_pembayaran'
+       AND expires_at IS NOT NULL AND expires_at <= NOW() FOR UPDATE`
+    );
+    for (const order of orders) {
+      const [items] = await conn.query('SELECT product_id, qty FROM order_items WHERE order_id = ?', [order.id]);
+      for (const item of items) await conn.query('UPDATE products SET stock = stock + ? WHERE id = ?', [item.qty, item.product_id]);
+      await conn.query("UPDATE orders SET status = 'dibatalkan', updated_at = NOW() WHERE id = ?", [order.id]);
+      await conn.query("UPDATE payments SET status = 'ditolak', admin_notes = 'Pesanan kedaluwarsa; stok dikembalikan', updated_at = NOW() WHERE order_id = ?", [order.id]);
+    }
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
+
+async function sendPaymentProof(req, res, next) {
+  try {
+    const [rows] = await pool.query('SELECT proof_file FROM payments WHERE order_id = ? AND proof_file IS NOT NULL', [req.params.id]);
+    if (!rows[0]) return res.status(404).json({ error: 'Bukti pembayaran tidak ditemukan.' });
+    const absolutePath = path.join(privateUploadDir, path.basename(rows[0].proof_file));
+    await fs.access(absolutePath);
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.set('Cache-Control', 'private, no-store');
+    res.sendFile(absolutePath);
+  } catch (err) {
+    if (err.code === 'ENOENT') return res.status(404).json({ error: 'Bukti pembayaran tidak ditemukan.' });
+    next(err);
+  }
+}
+
+// GET /api/admin/dashboard - Ringkasan pesanan dan stok
+router.get('/dashboard', async (req, res, next) => {
+  try {
+    await expirePendingOrders();
+    const [[orders]] = await pool.query(`
+      SELECT COUNT(*) AS totalOrders,
+        SUM(status = 'menunggu_pembayaran') AS menungguPembayaran,
+        SUM(status = 'menunggu_konfirmasi') AS menungguKonfirmasi,
+        SUM(status = 'diproses') AS diproses,
+        SUM(status = 'selesai') AS selesai,
+        SUM(status = 'dibatalkan') AS dibatalkan
+      FROM orders`);
+    const [[stock]] = await pool.query(`
+      SELECT COUNT(*) AS totalProducts, SUM(stock = 0) AS outOfStock,
+        SUM(stock > 0 AND stock <= 3) AS lowStock FROM products`);
+    const [[revenue]] = await pool.query(`
+      SELECT COALESCE(SUM(p.amount), 0) AS revenue FROM payments p
+      JOIN orders o ON o.id = p.order_id
+      WHERE p.status = 'disetujui' AND o.status IN ('diproses', 'selesai')`);
+    res.json({ orders, stock, revenue: Number(revenue.revenue) });
+  } catch (err) { next(err); }
+});
 
 // ============================================================
 // MANAJEMEN PRODUK (KATALOG) OLEH ADMIN
@@ -51,7 +116,7 @@ router.post('/products', async (req, res, next) => {
     if (!icon || icon.length > 40) {
       return res.status(400).json({ error: 'Icon wajib diisi (contoh: i-rice, i-fan, i-fridge).' });
     }
-    if (isNaN(watt) || watt < 0) {
+    if (!Number.isSafeInteger(watt) || watt < 0) {
       return res.status(400).json({ error: 'Daya Watt harus berupa angka tidak negatif.' });
     }
     if (!spec || spec.length > 80) {
@@ -60,13 +125,13 @@ router.post('/products', async (req, res, next) => {
     if (!description) {
       return res.status(400).json({ error: 'Deskripsi produk wajib diisi.' });
     }
-    if (isNaN(price) || price < 1) {
+    if (!Number.isSafeInteger(price) || price < 1) {
       return res.status(400).json({ error: 'Harga produk harus lebih besar dari 0.' });
     }
-    if (strikePrice !== null && (isNaN(strikePrice) || strikePrice < 0)) {
+    if (strikePrice !== null && (!Number.isSafeInteger(strikePrice) || strikePrice < 0)) {
       return res.status(400).json({ error: 'Harga coret tidak valid.' });
     }
-    if (isNaN(stock) || stock < 0) {
+    if (!Number.isSafeInteger(stock) || stock < 0 || !Number.isSafeInteger(sortOrder) || sortOrder < 0) {
       return res.status(400).json({ error: 'Stok harus berupa bilangan bulat tidak negatif.' });
     }
 
@@ -115,7 +180,7 @@ router.put('/products/:id', async (req, res, next) => {
     if (!icon || icon.length > 40) {
       return res.status(400).json({ error: 'Icon wajib diisi.' });
     }
-    if (isNaN(watt) || watt < 0) {
+    if (!Number.isSafeInteger(watt) || watt < 0) {
       return res.status(400).json({ error: 'Daya Watt harus berupa angka tidak negatif.' });
     }
     if (!spec || spec.length > 80) {
@@ -124,13 +189,13 @@ router.put('/products/:id', async (req, res, next) => {
     if (!description) {
       return res.status(400).json({ error: 'Deskripsi produk wajib diisi.' });
     }
-    if (isNaN(price) || price < 1) {
+    if (!Number.isSafeInteger(price) || price < 1) {
       return res.status(400).json({ error: 'Harga produk harus lebih besar dari 0.' });
     }
-    if (strikePrice !== null && (isNaN(strikePrice) || strikePrice < 0)) {
+    if (strikePrice !== null && (!Number.isSafeInteger(strikePrice) || strikePrice < 0)) {
       return res.status(400).json({ error: 'Harga coret tidak valid.' });
     }
-    if (isNaN(stock) || stock < 0) {
+    if (!Number.isSafeInteger(stock) || stock < 0 || !Number.isSafeInteger(sortOrder) || sortOrder < 0) {
       return res.status(400).json({ error: 'Stok harus berupa bilangan bulat tidak negatif.' });
     }
 
@@ -187,6 +252,7 @@ router.delete('/products/:id', async (req, res, next) => {
 // GET /api/admin/orders - Semua pesanan untuk dikelola Admin
 router.get('/orders', async (req, res, next) => {
   try {
+    await expirePendingOrders();
     const status = req.query.status;
     let sql = `
       SELECT o.*, 
@@ -231,6 +297,9 @@ router.get('/orders/:id', async (req, res, next) => {
   }
 });
 
+// GET /api/admin/orders/:id/payment-proof - bukti hanya tersedia untuk Admin
+router.get('/orders/:id/payment-proof', sendPaymentProof);
+
 // POST /api/admin/orders/:id/verify-payment
 // Menyetujui atau menolak bukti pembayaran
 router.post('/orders/:id/verify-payment', async (req, res, next) => {
@@ -255,7 +324,14 @@ router.post('/orders/:id/verify-payment', async (req, res, next) => {
       return res.status(400).json({ error: 'Tidak dapat memverifikasi pembayaran pesanan yang sudah dibatalkan.' });
     }
 
-    const adminNotes = String(notes || '').trim();
+    const [paymentRows] = await conn.query('SELECT status, proof_file FROM payments WHERE order_id = ? FOR UPDATE', [order.id]);
+    const payment = paymentRows[0];
+    if (!payment || payment.status !== 'menunggu_verifikasi' || !payment.proof_file || order.status !== 'menunggu_konfirmasi') {
+      await conn.rollback();
+      return res.status(400).json({ error: 'Pesanan belum memiliki bukti pembayaran yang menunggu verifikasi.' });
+    }
+
+    const adminNotes = String(notes || '').trim().slice(0, 500);
 
     if (action === 'approve') {
       await conn.query(
@@ -264,7 +340,7 @@ router.post('/orders/:id/verify-payment', async (req, res, next) => {
          WHERE order_id = ?`,
         [adminNotes || 'Pembayaran telah disetujui', order.id]
       );
-      await conn.query("UPDATE orders SET status = 'diproses', updated_at = NOW() WHERE id = ?", [order.id]);
+      await conn.query("UPDATE orders SET status = 'diproses', expires_at = NULL, updated_at = NOW() WHERE id = ?", [order.id]);
     } else {
       // Reject
       await conn.query(
@@ -273,7 +349,7 @@ router.post('/orders/:id/verify-payment', async (req, res, next) => {
          WHERE order_id = ?`,
         [adminNotes || 'Bukti pembayaran tidak sesuai atau tidak valid', order.id]
       );
-      await conn.query("UPDATE orders SET status = 'menunggu_pembayaran', updated_at = NOW() WHERE id = ?", [order.id]);
+      await conn.query("UPDATE orders SET status = 'menunggu_pembayaran', expires_at = DATE_ADD(NOW(), INTERVAL 24 HOUR), updated_at = NOW() WHERE id = ?", [order.id]);
     }
 
     await conn.commit();
@@ -283,6 +359,63 @@ router.post('/orders/:id/verify-payment', async (req, res, next) => {
         ? 'Pembayaran berhasil disetujui. Pesanan berpindah ke status "diproses".'
         : 'Pembayaran ditolak. Pesanan kembali ke status "menunggu_pembayaran".'
     });
+  } catch (err) {
+    await conn.rollback();
+    next(err);
+  } finally {
+    conn.release();
+  }
+});
+
+// PATCH /api/admin/orders/:id/shipping - status pengiriman dan informasi resi
+router.patch('/orders/:id/shipping', async (req, res, next) => {
+  const conn = await pool.getConnection();
+  try {
+    const courier = String(req.body.courier || '').trim();
+    const trackingNumber = String(req.body.trackingNumber || '').trim();
+    const shippingStatus = String(req.body.shippingStatus || '').trim();
+    const transitions = {
+      belum_dikirim: ['dikirim'],
+      dikirim: ['dikirim', 'dalam_perjalanan', 'terkirim'],
+      dalam_perjalanan: ['dalam_perjalanan', 'terkirim'],
+      terkirim: ['terkirim']
+    };
+    if (!['dikirim', 'dalam_perjalanan', 'terkirim'].includes(shippingStatus)) {
+      return res.status(400).json({ error: 'Status pengiriman tidak valid.' });
+    }
+    if (courier.length < 2 || courier.length > 50 || trackingNumber.length < 3 || trackingNumber.length > 100) {
+      return res.status(400).json({ error: 'Nama kurir atau nomor resi tidak valid.' });
+    }
+
+    await conn.beginTransaction();
+    const [rows] = await conn.query('SELECT * FROM orders WHERE id = ? FOR UPDATE', [req.params.id]);
+    const order = rows[0];
+    if (!order) {
+      await conn.rollback();
+      return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+    }
+    if (order.status !== 'diproses' && order.status !== 'selesai') {
+      await conn.rollback();
+      return res.status(400).json({ error: 'Pengiriman hanya dapat diperbarui untuk pesanan yang telah dibayar dan diproses.' });
+    }
+    const [paymentRows] = await conn.query('SELECT status FROM payments WHERE order_id = ? FOR UPDATE', [order.id]);
+    if (paymentRows[0]?.status !== 'disetujui') {
+      await conn.rollback();
+      return res.status(400).json({ error: 'Pembayaran harus disetujui sebelum status pengiriman diperbarui.' });
+    }
+    if (!transitions[order.shipping_status || 'belum_dikirim']?.includes(shippingStatus)) {
+      await conn.rollback();
+      return res.status(400).json({ error: 'Perubahan status pengiriman tidak sah.' });
+    }
+    const nextOrderStatus = shippingStatus === 'terkirim' ? 'selesai' : 'diproses';
+    await conn.query(
+      `UPDATE orders SET shipping_status = ?, shipping_courier = ?, shipping_tracking_number = ?,
+       shipped_at = CASE WHEN shipped_at IS NULL AND ? = 'dikirim' THEN NOW() ELSE shipped_at END,
+       status = ?, updated_at = NOW() WHERE id = ?`,
+      [shippingStatus, courier, trackingNumber, shippingStatus, nextOrderStatus, order.id]
+    );
+    await conn.commit();
+    res.json({ ok: true, message: 'Informasi pengiriman berhasil diperbarui.' });
   } catch (err) {
     await conn.rollback();
     next(err);
@@ -312,6 +445,11 @@ router.patch('/orders/:id/status', async (req, res, next) => {
       return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
     }
 
+    if (order.shipping_status && order.shipping_status !== 'belum_dikirim') {
+      await conn.rollback();
+      return res.status(400).json({ error: 'Pesanan yang sudah dikirim tidak dapat dibatalkan dari panel ini.' });
+    }
+
     // Validasi transisi status
     if (order.status === newStatus) {
       await conn.rollback();
@@ -328,9 +466,9 @@ router.patch('/orders/:id/status', async (req, res, next) => {
       return res.status(400).json({ error: 'Pesanan yang sudah dibatalkan tidak dapat diaktifkan kembali.' });
     }
 
-    if (newStatus === 'selesai' && order.status !== 'diproses') {
+    if (newStatus !== 'dibatalkan') {
       await conn.rollback();
-      return res.status(400).json({ error: 'Hanya pesanan yang sedang "diproses" yang dapat diselesaikan.' });
+      return res.status(400).json({ error: 'Status selesai ditetapkan saat pengiriman dikonfirmasi terkirim.' });
     }
 
     // Jika dibatalkan oleh Admin, kembalikan stok produk
@@ -339,9 +477,11 @@ router.patch('/orders/:id/status', async (req, res, next) => {
       for (const item of items) {
         await conn.query('UPDATE products SET stock = stock + ? WHERE id = ?', [item.qty, item.product_id]);
       }
+      const [payments] = await conn.query('SELECT status FROM payments WHERE order_id = ? FOR UPDATE', [order.id]);
+      const paid = payments[0]?.status === 'disetujui';
       await conn.query(
-        "UPDATE payments SET status = 'ditolak', admin_notes = 'Dibatalkan oleh Admin', updated_at = NOW() WHERE order_id = ?",
-        [order.id]
+        'UPDATE payments SET status = ?, admin_notes = ?, updated_at = NOW() WHERE order_id = ?',
+        [paid ? 'disetujui' : 'ditolak', paid ? 'Pesanan dibatalkan; pengembalian dana harus dilakukan secara manual.' : 'Dibatalkan oleh Admin', order.id]
       );
     }
 

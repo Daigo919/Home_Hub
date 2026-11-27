@@ -106,8 +106,32 @@ async function runMigration() {
       ) ENGINE=InnoDB
     `);
 
+    // 6. Kolom pelacakan dan batas waktu pembayaran (migrasi V3, aman diulang)
+    const orderColumns = [
+      ['shipping_status', "ENUM('belum_dikirim', 'dikirim', 'dalam_perjalanan', 'terkirim') NOT NULL DEFAULT 'belum_dikirim' AFTER status"],
+      ['shipping_courier', 'VARCHAR(50) NULL AFTER shipping_status'],
+      ['shipping_tracking_number', 'VARCHAR(100) NULL AFTER shipping_courier'],
+      ['shipped_at', 'DATETIME NULL AFTER shipping_tracking_number'],
+      ['expires_at', 'DATETIME NULL AFTER shipped_at']
+    ];
+    for (const [column, definition] of orderColumns) {
+      const [found] = await conn.query(
+        `SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND COLUMN_NAME = ?`,
+        [column]
+      );
+      if (found.length === 0) {
+        await conn.query(`ALTER TABLE orders ADD COLUMN ${column} ${definition}`);
+      }
+    }
+    const [shippingIndex] = await conn.query(
+      `SELECT 1 FROM INFORMATION_SCHEMA.STATISTICS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND INDEX_NAME = 'idx_order_shipping'`
+    );
+    if (shippingIndex.length === 0) await conn.query('CREATE INDEX idx_order_shipping ON orders (shipping_status)');
+
     await conn.query('COMMIT');
-    console.log('Migrasi skema database berhasil.');
+    console.log('Migrasi skema database V2/V3 berhasil.');
   } catch (err) {
     await conn.query('ROLLBACK');
     console.error('Migrasi gagal:', err);

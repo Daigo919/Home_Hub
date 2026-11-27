@@ -52,7 +52,11 @@
       belum_dibayar: { text: 'Belum Dibayar', cls: 'badge-warning' },
       menunggu_verifikasi: { text: 'Menunggu Verifikasi', cls: 'badge-info' },
       disetujui: { text: 'Disetujui', cls: 'badge-success' },
-      ditolak: { text: 'Ditolak', cls: 'badge-danger' }
+      ditolak: { text: 'Ditolak', cls: 'badge-danger' },
+      belum_dikirim: { text: 'Belum Dikirim', cls: 'badge-default' },
+      dikirim: { text: 'Dikirim', cls: 'badge-info' },
+      dalam_perjalanan: { text: 'Dalam Perjalanan', cls: 'badge-primary' },
+      terkirim: { text: 'Terkirim', cls: 'badge-success' }
     };
     const s = labels[status] || { text: status, cls: 'badge-default' };
     return `<span class="badge ${s.cls}">${esc(s.text)}</span>`;
@@ -282,6 +286,15 @@
           </div>
         </div>
 
+        <div style="background:var(--soft); padding:0.8rem; border-radius:8px; margin-bottom:1.25rem; font-size:0.9rem;">
+          <div style="font-weight:600; margin-bottom:0.35rem;">Progres Pengiriman</div>
+          <div>Status: ${statusBadge(order.shipping_status || 'belum_dikirim')}</div>
+          ${order.shipping_courier ? `<div style="margin-top:0.3rem;">Kurir: <strong>${esc(order.shipping_courier)}</strong></div>` : ''}
+          ${order.shipping_tracking_number ? `<div>No. Resi: <strong class="mono">${esc(order.shipping_tracking_number)}</strong></div>` : ''}
+          ${order.shipped_at ? `<div style="color:var(--muted); margin-top:0.2rem;">Dikirim ${new Date(order.shipped_at).toLocaleString('id-ID')}</div>` : ''}
+          ${order.expires_at && order.status === 'menunggu_pembayaran' ? `<div style="color:var(--danger); margin-top:0.3rem;">Batas pembayaran: ${new Date(order.expires_at).toLocaleString('id-ID')}</div>` : ''}
+        </div>
+
         <div style="font-weight:600; margin-bottom:0.5rem;">Daftar Produk Pesanan</div>
         <div style="border:1px solid var(--border); border-radius:8px; overflow:hidden; margin-bottom:1.25rem;">
           <table style="width:100%; border-collapse:collapse; font-size:0.9rem;">
@@ -319,8 +332,8 @@
         ${payment?.proof_file ? `
           <div style="margin-bottom:1.25rem;">
             <div style="font-weight:600; margin-bottom:0.4rem;">Bukti Transfer yang Telah Diunggah:</div>
-            <a href="${payment.proof_file.startsWith('/') ? payment.proof_file : '/uploads/' + payment.proof_file}" target="_blank" style="display:inline-block; padding:0.4rem 0.8rem; background:var(--soft); border-radius:6px; color:var(--navy); font-size:0.9rem; text-decoration:none;">
-              📄 Lihat Bukti Pembayaran (${esc(payment.proof_file)})
+            <a href="/api/orders/${encodeURIComponent(order.id)}/payment-proof" target="_blank" rel="noopener" style="display:inline-block; padding:0.4rem 0.8rem; background:var(--soft); border-radius:6px; color:var(--navy); font-size:0.9rem; text-decoration:none;">
+              📄 Lihat Bukti Pembayaran
             </a>
           </div>
         ` : ''}
@@ -397,9 +410,7 @@
       if (!currentUser || currentUser.role !== 'admin') {
         return showToast('Akses ditolak. Khusus Admin.');
       }
-      openModal(adminModal);
-      loadAdminOrders();
-      loadAdminProducts();
+      window.location.assign('/admin');
     });
   }
 
@@ -449,8 +460,8 @@
           </div>
           ${o.proof_file ? `
             <div style="margin-bottom:0.5rem;">
-              <a href="/uploads/${esc(o.proof_file)}" target="_blank" style="font-size:0.85rem; color:var(--navy); font-weight:600; text-decoration:underline;">
-                🔍 Lihat Bukti Transfer (${esc(o.proof_file)})
+              <a href="/api/admin/orders/${encodeURIComponent(o.id)}/payment-proof" target="_blank" rel="noopener" style="font-size:0.85rem; color:var(--navy); font-weight:600; text-decoration:underline;">
+                🔍 Lihat Bukti Transfer
               </a>
             </div>
           ` : '<div style="font-size:0.85rem; color:var(--muted); margin-bottom:0.5rem;">(Belum ada bukti transfer)</div>'}
