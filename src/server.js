@@ -3,7 +3,8 @@ const path = require('path');
 const express = require('express');
 const cookieParser = require('cookie-parser');
 const pool = require('./db');
-const { requireAdminPage } = require('./middleware/auth');
+const jwt = require('jsonwebtoken');
+const { COOKIE_NAME, cookieOptions, requireAdminPage } = require('./middleware/auth');
 
 if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
   console.error('JWT_SECRET belum diisi di file .env (minimal 32 karakter). Lihat README.md.');
@@ -31,6 +32,47 @@ app.use('/api/cart', require('./routes/cart'));
 app.use('/api/orders', require('./routes/orders'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api', (req, res) => res.status(404).json({ error: 'Endpoint tidak ditemukan.' }));
+
+// Landing page adalah halaman publik. Customer dan Admin masuk ke halaman role masing-masing.
+app.get('/', (req, res) => {
+  const token = req.cookies[COOKIE_NAME];
+  if (token) {
+    try {
+      const payload = jwt.verify(token, process.env.JWT_SECRET);
+      return res.redirect((payload.role || 'customer') === 'admin' ? '/admin' : '/shop');
+    } catch {
+      res.clearCookie(COOKIE_NAME, cookieOptions());
+    }
+  }
+  res.sendFile(path.join(__dirname, '..', 'public', 'index.html'));
+});
+
+app.get(['/signin', '/signup'], (req, res) => {
+  const token = req.cookies[COOKIE_NAME];
+  if (token) {
+    try {
+      const payload = jwt.verify(token, process.env.JWT_SECRET);
+      return res.redirect((payload.role || 'customer') === 'admin' ? '/admin' : '/shop');
+    } catch {
+      res.clearCookie(COOKIE_NAME, cookieOptions());
+    }
+  }
+  const file = req.path === '/signup' ? 'signup.html' : 'signin.html';
+  res.sendFile(path.join(__dirname, '..', 'public', file));
+});
+
+app.get(['/shop', '/shop.html'], (req, res) => {
+  const token = req.cookies[COOKIE_NAME];
+  if (!token) return res.redirect('/');
+  try {
+    const payload = jwt.verify(token, process.env.JWT_SECRET);
+    if ((payload.role || 'customer') === 'admin') return res.redirect('/admin');
+    return res.sendFile(path.join(__dirname, '..', 'public', 'shop.html'));
+  } catch {
+    res.clearCookie(COOKIE_NAME, cookieOptions());
+    return res.redirect('/');
+  }
+});
 
 // Halaman Admin hanya disajikan untuk sesi Admin yang sah.
 app.get(['/admin', '/admin.html'], requireAdminPage, (req, res) => {

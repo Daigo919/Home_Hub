@@ -90,7 +90,7 @@
     copyOrderBtn.addEventListener('click', e => {
       e.stopImmediatePropagation();
       if (!currentUser) {
-        if (typeof openAuth === 'function') openAuth('login');
+        window.location.assign('/signin');
         return;
       }
       if (!cart || cart.items.length === 0) {
@@ -166,11 +166,19 @@
   // ============================================================
   if (openOrdersBtn) {
     openOrdersBtn.addEventListener('click', () => {
-      if (!currentUser) return typeof openAuth === 'function' ? openAuth('login') : null;
+      if (!currentUser) return window.location.assign('/signin');
       loadOrdersList();
       openModal(ordersModal);
     });
   }
+
+  document.querySelectorAll('.floating-orders-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (!currentUser) return window.location.assign('/signin');
+      loadOrdersList();
+      openModal(ordersModal);
+    });
+  });
 
   async function loadOrdersList() {
     ordersListContainer.innerHTML = '<p style="text-align:center; color:var(--muted); padding:2rem;">Memuat daftar pesanan...</p>';
@@ -705,6 +713,9 @@
     if (openOrdersBtn) {
       openOrdersBtn.hidden = !user;
     }
+    document.querySelectorAll('.floating-orders-btn').forEach(b => {
+      b.hidden = !user;
+    });
     if (openAdminBtn) {
       openAdminBtn.hidden = !(user && user.role === 'admin');
     }

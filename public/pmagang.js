@@ -243,7 +243,7 @@ function showToast(message) {
 function requireLogin(message) {
   if (currentUser) return true;
   showToast(message || 'Masuk dulu untuk memakai keranjang');
-  if (typeof openAuth === 'function') openAuth('login');
+  window.location.assign('/signin');
   return false;
 }
 
@@ -251,7 +251,7 @@ function handleApiError(err) {
   if (err.status === 401) {
     setUser(null);
     showToast('Sesi berakhir, silakan masuk lagi');
-    if (typeof openAuth === 'function') openAuth('login');
+    window.location.assign('/signin');
     return;
   }
   showToast(err.message);
@@ -338,7 +338,8 @@ async function removeFromCart(productId) {
 }
 
 function renderCart() {
-  cartCountBadge.textContent = cart.count;
+  if (cartCountBadge) cartCountBadge.textContent = cart.count;
+  document.querySelectorAll('.cart-count-badge').forEach(b => b.textContent = cart.count);
 
   if (cart.items.length === 0) {
     cartItemsContainer.innerHTML = `
@@ -454,7 +455,8 @@ sortSelect.addEventListener('change', (e) => {
   renderProducts();
 });
 
-openCartBtn.addEventListener('click', openCart);
+if (openCartBtn) openCartBtn.addEventListener('click', openCart);
+document.querySelectorAll('.floating-cart-btn').forEach(btn => btn.addEventListener('click', openCart));
 closeCartBtn.addEventListener('click', closeCart);
 scrim.addEventListener('click', () => {
   closeModal();
@@ -498,5 +500,40 @@ async function init() {
   renderCart();
   await Promise.all([loadProducts(), loadSession().then(setUser)]);
 }
+
+// Tangani tombol Masuk/Keluar di header shop.html
+// Elemen bisa berupa <a> (Masuk) atau diubah jadi button Keluar setelah login
+(function setupAuthButton() {
+  const authEl = document.getElementById('open-auth');
+  const helloEl = document.getElementById('user-hello');
+  if (!authEl) return;
+
+  document.addEventListener('hh:user', e => {
+    const user = e.detail;
+    if (helloEl) {
+      helloEl.hidden = !user;
+      helloEl.textContent = user ? `Halo, ${user.name.split(' ')[0]}` : '';
+    }
+    if (user) {
+      // Ubah tautan menjadi tombol Keluar
+      authEl.textContent = 'Keluar';
+      authEl.removeAttribute('href');
+      authEl.style.cursor = 'pointer';
+    } else {
+      // Kembalikan sebagai tautan Masuk
+      authEl.textContent = 'Masuk';
+      authEl.setAttribute('href', '/signin');
+    }
+  });
+
+  authEl.addEventListener('click', async e => {
+    if (!currentUser) return; // masih tautan ke /signin, biarkan browser ikuti
+    e.preventDefault();
+    try {
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+    } catch {}
+    window.location.replace('/');
+  });
+})();
 
 document.addEventListener('DOMContentLoaded', init);

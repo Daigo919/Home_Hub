@@ -257,7 +257,7 @@
       return showToast(err.message);
     }
     await setUser(null);
-    showToast('Kamu sudah keluar');
+    window.location.replace('/');
   });
 
   document.addEventListener('hh:user', e => {
@@ -271,4 +271,5 @@
       hello.textContent = '';
     }
   });
+
 })();

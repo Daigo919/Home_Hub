@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Daftar — Home Hub</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Public+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="pmagang.css">
+  <style>
+    .auth-page {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+    }
+    .auth-page header.top { position: static; }
+    .auth-center {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1rem;
+    }
+    .auth-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 2rem;
+      width: 100%;
+      max-width: 400px;
+      box-shadow: 0 4px 24px rgba(15,27,56,0.08);
+    }
+    .auth-card-title {
+      font-family: 'Bricolage Grotesque', sans-serif;
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--navy);
+      margin: 0 0 0.25rem 0;
+    }
+    .auth-card-sub {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin: 0 0 1.5rem 0;
+    }
+    .auth-switch {
+      margin-top: 1.25rem;
+      text-align: center;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .auth-switch a {
+      color: var(--navy);
+      font-weight: 600;
+      text-decoration: underline;
+    }
+    .auth-switch a:hover { opacity: 0.75; }
+    .password-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      margin-top: 0.25rem;
+    }
+    .password-wrap input {
+      margin-top: 0 !important;
+      padding-right: 2.75rem !important;
+    }
+    .btn-toggle-pw {
+      position: absolute;
+      right: 0.5rem;
+      background: none;
+      border: none;
+      padding: 0.35rem;
+      cursor: pointer;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      line-height: 1;
+      transition: color 0.15s ease;
+    }
+    .btn-toggle-pw:hover {
+      color: var(--navy);
+    }
+    .btn-toggle-pw:focus-visible {
+      outline: 2px solid var(--amber);
+    }
+    .auth-page-footer {
+      text-align: center;
+      padding: 1.25rem;
+      color: var(--muted);
+      font-size: 0.85rem;
+      border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body class="auth-page">
+  <header class="top band">
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="Home Hub beranda"><img src="Logo.png" alt="">Home<span>Hub</span></a>
+      <div class="top-actions" style="margin-left:auto;">
+        <a class="auth-btn" href="/signin">Masuk</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="auth-center">
+    <div class="auth-card">
+      <h1 class="auth-card-title">Buat akun Customer</h1>
+      <p class="auth-card-sub">Sudah punya akun? <a href="/signin">Masuk di sini</a></p>
+
+      <!-- Dev OTP Banner -->
+      <div id="dev-otp-banner" style="background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af; padding:0.75rem; border-radius:8px; font-size:0.85rem; margin-bottom:1rem;" hidden>
+        <strong>🛠️ Mode Lokal (Tanpa SMTP):</strong><br>
+        Gunakan kode verifikasi sementara ini untuk pengujian:<br>
+        <div style="margin-top:0.4rem; text-align:center;">
+          <span id="dev-otp-code" class="mono" style="font-size:1.4rem; font-weight:700; color:#1d4ed8; letter-spacing:4px; background:#dbeafe; padding:0.2rem 0.8rem; border-radius:6px; display:inline-block;"></span>
+        </div>
+      </div>
+
+      <!-- Register Form -->
+      <form id="signup-form" class="auth-form" novalidate>
+        <label>Nama lengkap
+          <input type="text" name="name" autocomplete="name" maxlength="80" required>
+        </label>
+        <label>Email
+          <input type="email" name="email" autocomplete="email" maxlength="190" required>
+        </label>
+        <label>Kata sandi
+          <div class="password-wrap">
+            <input type="password" name="password" autocomplete="new-password" maxlength="72" required>
+            <button type="button" class="btn-toggle-pw" id="toggle-pw" aria-label="Tampilkan kata sandi" title="Lihat kata sandi">
+              <svg class="eye-icon eye-show" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="eye-icon eye-hide" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none;"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+            </button>
+          </div>
+          <span class="auth-hint">Minimal 8 karakter.</span>
+        </label>
+        <p class="auth-error" id="signup-error" role="alert" hidden></p>
+        <button class="btn pri" id="signup-submit" type="submit">Daftar</button>
+      </form>
+
+      <!-- OTP Verify Section -->
+      <div id="verify-section" hidden>
+        <p id="verify-info" style="font-size:0.9rem; color:var(--muted); margin-bottom:1rem; line-height:1.4;"></p>
+        <label style="display:block; margin-bottom:0.75rem; font-weight:500;">
+          Kode Verifikasi 6 Angka
+          <input type="text" id="verify-code" maxlength="6" inputmode="numeric" placeholder="123456"
+            autocomplete="one-time-code"
+            style="width:100%; font-size:1.4rem; letter-spacing:6px; text-align:center; padding:0.6rem; margin-top:0.35rem; font-family:monospace; border:2px solid var(--border); border-radius:8px;">
+        </label>
+        <p class="auth-error" id="verify-error" role="alert" hidden></p>
+        <button class="btn pri" id="verify-submit-btn" type="button" style="width:100%; padding:0.75rem; font-size:1rem; margin-bottom:0.5rem;">Verifikasi &amp; Lanjutkan</button>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:0.75rem;">
+          <button class="btn-link" id="verify-resend-btn" type="button"
+            style="background:none; border:none; color:var(--navy); font-size:0.85rem; cursor:pointer; text-decoration:underline;">Kirim Ulang Kode</button>
+          <button class="btn-link" id="verify-back-btn" type="button"
+            style="background:none; border:none; color:var(--muted); font-size:0.85rem; cursor:pointer;">← Kembali</button>
+        </div>
+      </div>
+
+      <div class="auth-switch">
+        Sudah punya akun? <a href="/signin">Masuk</a>
+      </div>
+    </div>
+  </div>
+
+  <footer class="auth-page-footer">Home Hub · Peralatan rumah tangga untuk kebutuhan sehari-hari</footer>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <script>
+    function esc(v) {
+      const m = { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
+      return String(v).replace(/[&<>"']/g, c => m[c]);
+    }
+    let _toastTimer = null;
+    function showToast(msg) {
+      clearTimeout(_toastTimer);
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.hidden = false;
+      _toastTimer = setTimeout(() => { t.hidden = true; }, 2800);
+    }
+    async function api(path, { method = 'GET', body } = {}) {
+      let res;
+      try {
+        res = await fetch('/api' + path, {
+          method,
+          credentials: 'same-origin',
+          headers: body ? { 'Content-Type': 'application/json' } : undefined,
+          body: body ? JSON.stringify(body) : undefined
+        });
+      } catch {
+        throw new Error('Tidak bisa terhubung ke server. Pastikan server dan MySQL (XAMPP) sudah berjalan.');
+      }
+      let data = null;
+      try { data = await res.json(); } catch {}
+      if (!res.ok) {
+        const err = new Error((data && data.error) || 'Terjadi kesalahan. Coba lagi.');
+        err.status = res.status;
+        throw err;
+      }
+      return data;
+    }
+
+    // ── State ──
+    const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    let activeChallenge = null;
+
+    // ── Elemen ──
+    const signupForm    = document.getElementById('signup-form');
+    const signupError   = document.getElementById('signup-error');
+    const signupSubmit  = document.getElementById('signup-submit');
+    const verifySection = document.getElementById('verify-section');
+    const devBanner     = document.getElementById('dev-otp-banner');
+    const devCode       = document.getElementById('dev-otp-code');
+    const verifyInfo    = document.getElementById('verify-info');
+    const verifyCode    = document.getElementById('verify-code');
+    const verifyError   = document.getElementById('verify-error');
+    const verifyBtn     = document.getElementById('verify-submit-btn');
+    const resendBtn     = document.getElementById('verify-resend-btn');
+    const backBtn       = document.getElementById('verify-back-btn');
+    const togglePwBtn   = document.getElementById('toggle-pw');
+
+    if (togglePwBtn) {
+      const pwInput = signupForm.elements.password;
+      const eyeShow = togglePwBtn.querySelector('.eye-show');
+      const eyeHide = togglePwBtn.querySelector('.eye-hide');
+      togglePwBtn.addEventListener('click', () => {
+        const isPassword = pwInput.type === 'password';
+        pwInput.type = isPassword ? 'text' : 'password';
+        eyeShow.style.display = isPassword ? 'none' : 'block';
+        eyeHide.style.display = isPassword ? 'block' : 'none';
+        togglePwBtn.setAttribute('aria-label', isPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+        togglePwBtn.setAttribute('title', isPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi');
+      });
+    }
+
+    function showError(msg, inVerify = false) {
+      const box = inVerify ? verifyError : signupError;
+      box.textContent = msg;
+      box.hidden = false;
+    }
+    function hideErrors() {
+      signupError.hidden = true; signupError.textContent = '';
+      verifyError.hidden = true; verifyError.textContent = '';
+    }
+
+    function showVerify(challenge) {
+      activeChallenge = challenge;
+      signupForm.hidden = true;
+      verifySection.hidden = false;
+      hideErrors();
+      const purposeText = challenge.purpose === 'register' ? 'verifikasi akun pendaftaran' : 'verifikasi';
+      if (challenge.isDevMode && challenge.devCode) {
+        devBanner.hidden = false;
+        devCode.textContent = challenge.devCode;
+        verifyCode.value = challenge.devCode;
+        verifyInfo.innerHTML = `Mode lokal aktif untuk <strong>${esc(challenge.email)}</strong>. Masukkan kode di atas untuk ${purposeText}.`;
+      } else {
+        devBanner.hidden = true;
+        verifyCode.value = '';
+        verifyInfo.innerHTML = `Kode verifikasi 6 digit telah dikirim ke <strong>${esc(challenge.email)}</strong> untuk ${purposeText}. Masukkan sebelum kedaluwarsa (10 menit).`;
+      }
+      setTimeout(() => verifyCode.focus(), 50);
+    }
+
+    function resetToForm() {
+      activeChallenge = null;
+      signupForm.hidden = false;
+      verifySection.hidden = true;
+      devBanner.hidden = true;
+      hideErrors();
+      if (signupForm.elements.password) {
+        signupForm.elements.password.type = 'password';
+        if (togglePwBtn) {
+          togglePwBtn.querySelector('.eye-show').style.display = 'block';
+          togglePwBtn.querySelector('.eye-hide').style.display = 'none';
+          togglePwBtn.setAttribute('aria-label', 'Tampilkan kata sandi');
+          togglePwBtn.setAttribute('title', 'Lihat kata sandi');
+        }
+      }
+    }
+
+    // ── Submit Register ──
+    signupForm.addEventListener('submit', async e => {
+      e.preventDefault();
+      hideErrors();
+      const name     = signupForm.elements.name.value.trim();
+      const email    = signupForm.elements.email.value.trim();
+      const password = signupForm.elements.password.value;
+
+      if (name.length < 2)      return showError('Nama minimal 2 karakter.');
+      if (!EMAIL_RE.test(email)) return showError('Format email tidak valid.');
+      if (password.length < 8)   return showError('Kata sandi minimal 8 karakter.');
+
+      signupSubmit.disabled = true;
+      signupSubmit.textContent = 'Mendaftarkan...';
+      try {
+        const data = await api('/auth/register', { method: 'POST', body: { name, email, password } });
+        if (data.requiresVerification) {
+          showVerify({ challengeToken: data.challengeToken, email: data.email,
+                       purpose: data.purpose, isDevMode: data.isDevMode, devCode: data.devCode });
+        } else {
+          // Tidak seharusnya terjadi, tapi jika ada user langsung terverifikasi → ke /shop
+          window.location.replace('/shop');
+        }
+      } catch (err) {
+        showError(err.message);
+      } finally {
+        signupSubmit.disabled = false;
+        signupSubmit.textContent = 'Daftar';
+      }
+    });
+
+    // ── Submit OTP ──
+    verifyBtn.addEventListener('click', async () => {
+      hideErrors();
+      const code = verifyCode.value.trim();
+      if (!code || code.length !== 6) return showError('Masukkan 6 digit kode verifikasi.', true);
+      if (!activeChallenge?.challengeToken) return showError('Sesi verifikasi hilang. Silakan daftar ulang.', true);
+
+      verifyBtn.disabled = true;
+      verifyBtn.textContent = 'Memverifikasi...';
+      try {
+        await api('/auth/verify', { method: 'POST', body: { challengeToken: activeChallenge.challengeToken, code } });
+        // Registrasi selalu Customer → ke /shop
+        window.location.replace('/shop');
+      } catch (err) {
+        showError(err.message, true);
+      } finally {
+        verifyBtn.disabled = false;
+        verifyBtn.textContent = 'Verifikasi & Lanjutkan';
+      }
+    });
+
+    // ── Kirim Ulang OTP ──
+    resendBtn.addEventListener('click', async () => {
+      hideErrors();
+      if (!activeChallenge?.challengeToken) return;
+      resendBtn.disabled = true;
+      resendBtn.textContent = 'Mengirim...';
+      try {
+        const data = await api('/auth/resend', { method: 'POST', body: { challengeToken: activeChallenge.challengeToken } });
+        if (data.isDevMode && data.devCode) {
+          devBanner.hidden = false;
+          devCode.textContent = data.devCode;
+          verifyCode.value = data.devCode;
+        }
+        showToast(data.message || 'Kode baru telah disiapkan.');
+      } catch (err) {
+        showError(err.message, true);
+      } finally {
+        resendBtn.disabled = false;
+        resendBtn.textContent = 'Kirim Ulang Kode';
+      }
+    });
+
+    // ── Kembali ke Form ──
+    backBtn.addEventListener('click', resetToForm);
+  </script>
+</body>
+</html>

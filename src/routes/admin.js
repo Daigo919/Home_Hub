@@ -79,11 +79,58 @@ router.get('/dashboard', async (req, res, next) => {
 const COLS = `id, name, category, icon, watt, spec, description AS \`desc\`,
               price, strike_price AS strikePrice, stock, sort_order AS sortOrder`;
 
-// GET /api/admin/products - Semua produk lengkap
+// GET /api/admin/products - Semua produk lengkap dengan filter & pencarian
 router.get('/products', async (req, res, next) => {
   try {
-    const [rows] = await pool.query(`SELECT ${COLS} FROM products ORDER BY sort_order ASC, name ASC`);
+    const where = [];
+    const params = [];
+
+    if (req.query.category && req.query.category !== 'Semua') {
+      where.push('category = ?');
+      params.push(String(req.query.category).trim());
+    }
+
+    if (req.query.stockStatus === 'out') {
+      where.push('stock = 0');
+    } else if (req.query.stockStatus === 'low') {
+      where.push('stock > 0 AND stock <= 3');
+    } else if (req.query.stockStatus === 'in_stock') {
+      where.push('stock > 3');
+    }
+
+    if (req.query.q) {
+      const like = `%${String(req.query.q).trim()}%`;
+      where.push('(name LIKE ? OR id LIKE ? OR description LIKE ? OR spec LIKE ?)');
+      params.push(like, like, like, like);
+    }
+
+    const whereClause = where.length ? 'WHERE ' + where.join(' AND ') : '';
+    const [rows] = await pool.query(
+      `SELECT ${COLS} FROM products ${whereClause} ORDER BY sort_order ASC, name ASC`,
+      params
+    );
     res.json({ products: rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// PATCH /api/admin/products/:id/stock - Pengaturan stok cepat produk
+router.patch('/products/:id/stock', async (req, res, next) => {
+  try {
+    const id = req.params.id;
+    const stock = Number(req.body.stock);
+
+    if (!Number.isSafeInteger(stock) || stock < 0) {
+      return res.status(400).json({ error: 'Stok harus berupa bilangan bulat tidak negatif (0 atau lebih).' });
+    }
+
+    const [result] = await pool.query('UPDATE products SET stock = ? WHERE id = ?', [stock, id]);
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Produk tidak ditemukan.' });
+    }
+
+    res.json({ ok: true, id, stock, message: 'Stok produk berhasil diperbarui.' });
   } catch (err) {
     next(err);
   }
@@ -136,6 +183,7 @@ router.post('/products', async (req, res, next) => {
     }
 
     try {
+      await pool.query('INSERT IGNORE INTO categories (name) VALUES (?)', [category]);
       await pool.query(
         `INSERT INTO products 
           (id, name, category, icon, watt, spec, description, price, strike_price, stock, sort_order)
@@ -199,6 +247,7 @@ router.put('/products/:id', async (req, res, next) => {
       return res.status(400).json({ error: 'Stok harus berupa bilangan bulat tidak negatif.' });
     }
 
+    await pool.query('INSERT IGNORE INTO categories (name) VALUES (?)', [category]);
     const [result] = await pool.query(
       `UPDATE products 
        SET name = ?, category = ?, icon = ?, watt = ?, spec = ?, description = ?, 
@@ -249,11 +298,14 @@ router.delete('/products/:id', async (req, res, next) => {
 // MANAJEMEN PESANAN & PEMBAYARAN OLEH ADMIN
 // ============================================================
 
-// GET /api/admin/orders - Semua pesanan untuk dikelola Admin
+// GET /api/admin/orders - Semua pesanan untuk dikelola Admin (dengan filter & pencarian)
 router.get('/orders', async (req, res, next) => {
   try {
     await expirePendingOrders();
     const status = req.query.status;
+    const paymentStatus = req.query.paymentStatus;
+    const q = req.query.q ? String(req.query.q).trim() : '';
+
     let sql = `
       SELECT o.*, 
              p.status AS payment_status, p.payment_method, p.proof_file, p.admin_notes, p.verified_at,
@@ -261,10 +313,25 @@ router.get('/orders', async (req, res, next) => {
       FROM orders o
       LEFT JOIN payments p ON p.order_id = o.id
     `;
+    const where = [];
     const params = [];
+
     if (status) {
-      sql += ' WHERE o.status = ?';
+      where.push('o.status = ?');
       params.push(status);
+    }
+    if (paymentStatus) {
+      where.push('p.status = ?');
+      params.push(paymentStatus);
+    }
+    if (q) {
+      where.push('(o.id LIKE ? OR o.customer_name LIKE ? OR o.customer_email LIKE ? OR o.shipping_phone LIKE ?)');
+      const like = `%${q}%`;
+      params.push(like, like, like, like);
+    }
+
+    if (where.length > 0) {
+      sql += ' WHERE ' + where.join(' AND ');
     }
     sql += ' ORDER BY o.created_at DESC';
 
@@ -494,6 +561,393 @@ router.patch('/orders/:id/status', async (req, res, next) => {
     next(err);
   } finally {
     conn.release();
+  }
+});
+
+// ============================================================
+// MANAJEMEN KATEGORI PRODUK (CATEGORIES) OLEH ADMIN
+// ============================================================
+
+// GET /api/admin/categories - Semua kategori beserta jumlah produk terkait
+router.get('/categories', async (req, res, next) => {
+  try {
+    const q = req.query.q ? String(req.query.q).trim() : '';
+    let sql = `
+      SELECT c.id, c.name, c.description, c.created_at, c.updated_at,
+             COUNT(p.id) AS product_count
+      FROM categories c
+      LEFT JOIN products p ON p.category = c.name
+    `;
+    const params = [];
+    if (q) {
+      sql += ' WHERE (c.name LIKE ? OR c.description LIKE ?)';
+      params.push(`%${q}%`, `%${q}%`);
+    }
+    sql += ' GROUP BY c.id, c.name, c.description, c.created_at, c.updated_at ORDER BY c.name ASC';
+
+    const [rows] = await pool.query(sql, params);
+    res.json({ categories: rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/admin/categories - Tambah kategori baru
+router.post('/categories', async (req, res, next) => {
+  try {
+    const name = String(req.body.name || '').trim();
+    const description = String(req.body.description || '').trim();
+
+    if (!name || name.length < 2 || name.length > 60) {
+      return res.status(400).json({ error: 'Nama kategori wajib diisi (2 sampai 60 karakter).' });
+    }
+    if (description.length > 255) {
+      return res.status(400).json({ error: 'Deskripsi kategori maksimal 255 karakter.' });
+    }
+
+    try {
+      const [result] = await pool.query(
+        'INSERT INTO categories (name, description) VALUES (?, ?)',
+        [name, description || null]
+      );
+      const [created] = await pool.query(
+        'SELECT id, name, description, created_at FROM categories WHERE id = ?',
+        [result.insertId]
+      );
+      res.status(201).json({ ok: true, category: created[0], message: 'Kategori berhasil ditambahkan.' });
+    } catch (err) {
+      if (err.code === 'ER_DUP_ENTRY') {
+        return res.status(409).json({ error: `Kategori dengan nama "${name}" sudah ada.` });
+      }
+      throw err;
+    }
+  } catch (err) {
+    next(err);
+  }
+});
+
+// PUT /api/admin/categories/:id - Ubah nama / deskripsi kategori
+router.put('/categories/:id', async (req, res, next) => {
+  const conn = await pool.getConnection();
+  try {
+    const id = Number(req.params.id);
+    const newName = String(req.body.name || '').trim();
+    const description = String(req.body.description || '').trim();
+
+    if (!id || !Number.isSafeInteger(id)) {
+      return res.status(400).json({ error: 'ID kategori tidak valid.' });
+    }
+    if (!newName || newName.length < 2 || newName.length > 60) {
+      return res.status(400).json({ error: 'Nama kategori wajib diisi (2 sampai 60 karakter).' });
+    }
+    if (description.length > 255) {
+      return res.status(400).json({ error: 'Deskripsi kategori maksimal 255 karakter.' });
+    }
+
+    await conn.beginTransaction();
+
+    const [existing] = await conn.query('SELECT id, name FROM categories WHERE id = ? FOR UPDATE', [id]);
+    if (!existing[0]) {
+      await conn.rollback();
+      return res.status(404).json({ error: 'Kategori tidak ditemukan.' });
+    }
+
+    const oldName = existing[0].name;
+
+    // Jika nama berubah, pastikan nama baru belum dipakai kategori lain
+    if (oldName !== newName) {
+      const [checkDup] = await conn.query('SELECT id FROM categories WHERE name = ? AND id != ?', [newName, id]);
+      if (checkDup.length > 0) {
+        await conn.rollback();
+        return res.status(409).json({ error: `Kategori dengan nama "${newName}" sudah ada.` });
+      }
+      // Perbarui referensi category di tabel products
+      await conn.query('UPDATE products SET category = ? WHERE category = ?', [newName, oldName]);
+    }
+
+    await conn.query(
+      'UPDATE categories SET name = ?, description = ?, updated_at = NOW() WHERE id = ?',
+      [newName, description || null, id]
+    );
+
+    await conn.commit();
+
+    const [updated] = await pool.query(
+      'SELECT c.*, COUNT(p.id) AS product_count FROM categories c LEFT JOIN products p ON p.category = c.name WHERE c.id = ? GROUP BY c.id',
+      [id]
+    );
+    res.json({ ok: true, category: updated[0], message: 'Kategori berhasil diperbarui.' });
+  } catch (err) {
+    await conn.rollback();
+    next(err);
+  } finally {
+    conn.release();
+  }
+});
+
+// DELETE /api/admin/categories/:id - Hapus kategori dengan proteksi jika masih digunakan produk
+router.delete('/categories/:id', async (req, res, next) => {
+  const conn = await pool.getConnection();
+  try {
+    const id = Number(req.params.id);
+    const replacementCategory = req.body && req.body.replacementCategory ? String(req.body.replacementCategory).trim() : null;
+
+    if (!id || !Number.isSafeInteger(id)) {
+      return res.status(400).json({ error: 'ID kategori tidak valid.' });
+    }
+
+    await conn.beginTransaction();
+
+    const [existing] = await conn.query('SELECT id, name FROM categories WHERE id = ? FOR UPDATE', [id]);
+    if (!existing[0]) {
+      await conn.rollback();
+      return res.status(404).json({ error: 'Kategori tidak ditemukan.' });
+    }
+
+    const catName = existing[0].name;
+
+    // Cek apakah masih digunakan oleh produk
+    const [prodRows] = await conn.query('SELECT id, name FROM products WHERE category = ? FOR UPDATE', [catName]);
+    const inUseCount = prodRows.length;
+
+    if (inUseCount > 0) {
+      if (!replacementCategory) {
+        await conn.rollback();
+        return res.status(400).json({
+          error: `Kategori "${catName}" masih digunakan oleh ${inUseCount} produk. Pindahkan produk ke kategori lain atau tentukan kategori pengganti sebelum menghapus.`,
+          inUse: true,
+          productCount: inUseCount
+        });
+      }
+
+      if (replacementCategory === catName) {
+        await conn.rollback();
+        return res.status(400).json({ error: 'Kategori pengganti tidak boleh sama dengan kategori yang akan dihapus.' });
+      }
+
+      // Pastikan kategori pengganti ada di tabel categories
+      const [repExists] = await conn.query('SELECT name FROM categories WHERE name = ?', [replacementCategory]);
+      if (!repExists[0]) {
+        await conn.rollback();
+        return res.status(400).json({ error: `Kategori pengganti "${replacementCategory}" tidak ditemukan.` });
+      }
+
+      // Pindahkan produk ke kategori pengganti
+      await conn.query('UPDATE products SET category = ? WHERE category = ?', [replacementCategory, catName]);
+    }
+
+    await conn.query('DELETE FROM categories WHERE id = ?', [id]);
+    await conn.commit();
+
+    res.json({
+      ok: true,
+      message: inUseCount > 0
+        ? `Kategori "${catName}" dihapus dan ${inUseCount} produk berhasil dipindahkan ke kategori "${replacementCategory}".`
+        : `Kategori "${catName}" berhasil dihapus.`
+    });
+  } catch (err) {
+    await conn.rollback();
+    next(err);
+  } finally {
+    conn.release();
+  }
+});
+
+// ============================================================
+// ANALISIS & LAPORAN PENJUALAN (ANALYTICS)
+// ============================================================
+
+// GET /api/admin/analytics - Ringkasan penjualan bulanan, tahunan, & produk terlaris
+router.get('/analytics', async (req, res, next) => {
+  try {
+    await expirePendingOrders();
+
+    const period = String(req.query.period || 'all');
+    const selectedYear = req.query.year ? Number(req.query.year) : new Date().getFullYear();
+    const selectedMonth = req.query.month ? Number(req.query.month) : null;
+
+    // Filter SQL untuk ringkasan berdasarkan periode yang dipilih
+    let summaryWhere = "p.status = 'disetujui' AND o.status != 'dibatalkan'";
+    const summaryParams = [];
+
+    if (period === 'year' || period === 'month') {
+      summaryWhere += ' AND YEAR(o.created_at) = ?';
+      summaryParams.push(selectedYear);
+    }
+    if (period === 'month' && selectedMonth >= 1 && selectedMonth <= 12) {
+      summaryWhere += ' AND MONTH(o.created_at) = ?';
+      summaryParams.push(selectedMonth);
+    }
+
+    // 1. Ringkasan Pendapatan & Pesanan (Definisi konsisten: pembayaran disetujui & pesanan tidak dibatalkan)
+    const [[revRow]] = await pool.query(
+      `SELECT 
+         COALESCE(SUM(p.amount), 0) AS revenue,
+         COUNT(DISTINCT o.id) AS paidOrders,
+         CASE WHEN COUNT(DISTINCT o.id) > 0 
+              THEN ROUND(COALESCE(SUM(p.amount), 0) / COUNT(DISTINCT o.id))
+              ELSE 0 
+         END AS averageOrderValue
+       FROM orders o
+       JOIN payments p ON p.order_id = o.id
+       WHERE ${summaryWhere}`,
+      summaryParams
+    );
+
+    // Total produk terjual
+    const [[unitsRow]] = await pool.query(
+      `SELECT COALESCE(SUM(oi.qty), 0) AS totalProductsSold
+       FROM order_items oi
+       JOIN orders o ON o.id = oi.order_id
+       JOIN payments p ON p.order_id = o.id
+       WHERE ${summaryWhere}`,
+      summaryParams
+    );
+
+    // 2. Statistik Bulanan (untuk tahun yang dipilih)
+    const [monthlyOrders] = await pool.query(
+      `SELECT 
+         MONTH(o.created_at) AS month,
+         COUNT(o.id) AS orderCount,
+         COALESCE(SUM(p.amount), 0) AS revenue
+       FROM orders o
+       JOIN payments p ON p.order_id = o.id
+       WHERE p.status = 'disetujui' AND o.status != 'dibatalkan' AND YEAR(o.created_at) = ?
+       GROUP BY MONTH(o.created_at)
+       ORDER BY month ASC`,
+      [selectedYear]
+    );
+
+    const [monthlyUnits] = await pool.query(
+      `SELECT 
+         MONTH(o.created_at) AS month,
+         COALESCE(SUM(oi.qty), 0) AS unitsSold
+       FROM order_items oi
+       JOIN orders o ON o.id = oi.order_id
+       JOIN payments p ON p.order_id = o.id
+       WHERE p.status = 'disetujui' AND o.status != 'dibatalkan' AND YEAR(o.created_at) = ?
+       GROUP BY MONTH(o.created_at)`,
+      [selectedYear]
+    );
+
+    const monthNames = [
+      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+    ];
+
+    const monthlyStats = [];
+    for (let m = 1; m <= 12; m++) {
+      const ord = monthlyOrders.find(r => r.month === m) || { orderCount: 0, revenue: 0 };
+      const un = monthlyUnits.find(r => r.month === m) || { unitsSold: 0 };
+      monthlyStats.push({
+        month: m,
+        monthName: monthNames[m - 1],
+        orderCount: Number(ord.orderCount || 0),
+        unitsSold: Number(un.unitsSold || 0),
+        revenue: Number(ord.revenue || 0)
+      });
+    }
+
+    // 3. Statistik Tahunan
+    const [yearlyOrders] = await pool.query(
+      `SELECT 
+         YEAR(o.created_at) AS year,
+         COUNT(o.id) AS orderCount,
+         COALESCE(SUM(p.amount), 0) AS revenue
+       FROM orders o
+       JOIN payments p ON p.order_id = o.id
+       WHERE p.status = 'disetujui' AND o.status != 'dibatalkan'
+       GROUP BY YEAR(o.created_at)
+       ORDER BY year DESC`
+    );
+
+    const [yearlyUnits] = await pool.query(
+      `SELECT 
+         YEAR(o.created_at) AS year,
+         COALESCE(SUM(oi.qty), 0) AS unitsSold
+       FROM order_items oi
+       JOIN orders o ON o.id = oi.order_id
+       JOIN payments p ON p.order_id = o.id
+       WHERE p.status = 'disetujui' AND o.status != 'dibatalkan'
+       GROUP BY YEAR(o.created_at)`
+    );
+
+    const yearlyStats = yearlyOrders.map(y => {
+      const u = yearlyUnits.find(r => r.year === y.year) || { unitsSold: 0 };
+      return {
+        year: y.year,
+        orderCount: Number(y.orderCount || 0),
+        unitsSold: Number(u.unitsSold || 0),
+        revenue: Number(y.revenue || 0)
+      };
+    });
+
+    // 4. Produk Terlaris (Top-Selling Products)
+    let topWhere = "p.status = 'disetujui' AND o.status != 'dibatalkan'";
+    const topParams = [];
+    if (period === 'year' || period === 'month') {
+      topWhere += ' AND YEAR(o.created_at) = ?';
+      topParams.push(selectedYear);
+    }
+    if (period === 'month' && selectedMonth >= 1 && selectedMonth <= 12) {
+      topWhere += ' AND MONTH(o.created_at) = ?';
+      topParams.push(selectedMonth);
+    }
+
+    const [topProducts] = await pool.query(
+      `SELECT 
+         oi.product_id AS id,
+         oi.product_name AS name,
+         COALESCE(prod.category, 'Lainnya') AS category,
+         COALESCE(prod.icon, 'i-rice') AS icon,
+         SUM(oi.qty) AS totalSold,
+         SUM(oi.line_total) AS totalRevenue
+       FROM order_items oi
+       JOIN orders o ON o.id = oi.order_id
+       JOIN payments p ON p.order_id = o.id
+       LEFT JOIN products prod ON prod.id = oi.product_id
+       WHERE ${topWhere}
+       GROUP BY oi.product_id, oi.product_name, prod.category, prod.icon
+       ORDER BY totalSold DESC, totalRevenue DESC
+       LIMIT 10`,
+      topParams
+    );
+
+    // 5. Daftar tahun yang tersedia
+    const [yearsRows] = await pool.query(
+      "SELECT DISTINCT YEAR(created_at) AS year FROM orders WHERE created_at IS NOT NULL ORDER BY year DESC"
+    );
+    const availableYears = yearsRows.map(r => r.year);
+    if (!availableYears.includes(new Date().getFullYear())) {
+      availableYears.unshift(new Date().getFullYear());
+    }
+
+    res.json({
+      filter: {
+        period,
+        year: selectedYear,
+        month: selectedMonth
+      },
+      availableYears,
+      summary: {
+        revenue: Number(revRow.revenue || 0),
+        paidOrders: Number(revRow.paidOrders || 0),
+        totalProductsSold: Number(unitsRow.totalProductsSold || 0),
+        averageOrderValue: Number(revRow.averageOrderValue || 0)
+      },
+      monthlyStats,
+      yearlyStats,
+      topProducts: topProducts.map(tp => ({
+        id: tp.id,
+        name: tp.name,
+        category: tp.category,
+        icon: tp.icon,
+        totalSold: Number(tp.totalSold || 0),
+        totalRevenue: Number(tp.totalRevenue || 0)
+      }))
+    });
+  } catch (err) {
+    next(err);
   }
 });
 

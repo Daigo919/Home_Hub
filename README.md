@@ -48,16 +48,19 @@ Aplikasi toko online alat rumah tangga nyaman dan hemat listrik dengan front end
 ```
 home_hub/
 ├── public/                 # Front End Web
-│   ├── index.html          # Halaman utama aplikasi toko & modal
+│   ├── index.html          # Landing Page (/)
+│   ├── signin.html         # Halaman Sign In (/signin)
+│   ├── signup.html         # Halaman Sign Up / Daftar (/signup)
+│   ├── shop.html           # Halaman katalog Customer (/shop)
+│   ├── admin.html          # Dashboard Admin (/admin)
 │   ├── pmagang.css         # Styling antarmuka & badges
-│   ├── pmagang.js          # Logika katalog & kalkulator listrik
-│   ├── auth-ui.js          # Logika UI autentikasi & verifikasi OTP
+│   ├── pmagang.js          # Logika katalog, kalkulator, auth-button shop
+│   ├── auth-ui.js          # (Tidak lagi dipakai di shop.html; dapat dihapus)
 │   ├── store-ui.js         # Logika UI checkout dan pesanan Customer
-│   ├── admin.html          # Dashboard Admin terpisah
 │   ├── admin-ui.js         # Logika pengelolaan katalog, stok, pesanan, dan pembayaran
 │   └── Logo.png
 ├── src/                    # Back End Node.js Express
-│   ├── server.js           # Server utama & middleware
+│   ├── server.js           # Server utama, routing halaman & pemeriksaan sesi
 │   ├── db.js               # Koneksi MySQL pool (mysql2/promise)
 │   ├── migrate.js          # Skrip migrasi database otomatis
 │   ├── middleware/
@@ -137,7 +140,18 @@ npm install
 npm run dev
 ```
 Buka browser di **http://localhost:8080**.
-Admin diarahkan ke halaman terpisah di **http://localhost:8080/admin**. Untuk basis data lama, jalankan kembali `npm run migrate` agar kolom V3 ditambahkan.
+Admin diarahkan ke halaman terpisah di **http://localhost:8080/admin**. Untuk basis data lama, jalankan kembali `npm run migrate` agar kolom dan tabel dari migrasi terbaru (termasuk V4 untuk kategori) ditambahkan.
+
+### Halaman & Alur Role
+
+- **`/`** adalah Landing Page pengenalan Home Hub. Guest melihat halaman ini; sesi aktif diarahkan sesuai role.
+- **`/signin`** adalah halaman Sign In tersendiri. Pengguna yang sudah login otomatis diarahkan ke `/shop` (Customer) atau `/admin` (Admin) di sisi server.
+- **`/signup`** adalah halaman Sign Up / Daftar tersendiri. Registrasi publik selalu membuat akun Customer; tidak ada pilihan role Admin. Pengguna yang sudah login juga diarahkan sesuai role.
+- **`/shop`** adalah halaman katalog Customer. Hanya bisa diakses setelah login; non-login diarahkan ke `/`.
+- **`/admin`** adalah panel administrasi khusus Admin. Non-admin diarahkan ke `/shop`; tamu diarahkan ke `/`.
+- Semua pemeriksaan sesi dan role dilakukan di **sisi server** (server.js), bukan hanya dengan menyembunyikan elemen di frontend.
+- Setelah OTP berhasil: Customer diarahkan ke `/shop`, Admin ke `/admin`.
+- Logout Customer maupun Admin menghapus cookie sesi dan kembali ke Landing Page (`/`).
 
 ---
 
@@ -186,6 +200,11 @@ Admin diarahkan ke halaman terpisah di **http://localhost:8080/admin**. Untuk ba
 | POST | `/api/admin/products` | Menambahkan produk baru ke katalog |
 | PUT | `/api/admin/products/:id` | Mengubah informasi produk katalog |
 | DELETE | `/api/admin/products/:id` | Menghapus produk dari katalog (dengan validasi relasi) |
+| GET | `/api/admin/categories` | Melihat kategori produk dan jumlah produk per kategori |
+| POST | `/api/admin/categories` | Membuat kategori baru |
+| PUT | `/api/admin/categories/:id` | Mengubah nama/deskripsi kategori dan memperbarui produk terkait |
+| DELETE | `/api/admin/categories/:id` | Menghapus kategori; bila masih dipakai, wajib tentukan kategori pengganti |
+| GET | `/api/admin/analytics?period=all|year|month&year=YYYY&month=1..12` | Ringkasan pendapatan tervalidasi, pesanan, unit terjual, tren bulanan/tahunan, dan produk terlaris |
 | GET | `/api/admin/orders` | Melihat seluruh pesanan pelanggan (`?status=...`) |
 | GET | `/api/admin/orders/:id` | Melihat rincian lengkap pesanan & bukti transfer |
 | GET | `/api/admin/orders/:id/payment-proof` | Membuka bukti pembayaran khusus Admin |

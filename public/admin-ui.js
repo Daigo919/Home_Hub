@@ -91,6 +91,8 @@
       if (btn.dataset.section === 'dashboard') loadDashboard();
       if (btn.dataset.section === 'orders') loadOrders();
       if (btn.dataset.section === 'products') loadProducts();
+      if (btn.dataset.section === 'categories') loadCategories();
+      if (btn.dataset.section === 'analytics') loadAnalytics();
     });
   });
 
@@ -118,7 +120,7 @@
   // --- Logout ---
   document.getElementById('admin-logout-btn').addEventListener('click', async () => {
     try { await api('/auth/logout', { method: 'POST' }); } catch {}
-    window.location.href = '/';
+    window.location.replace('/');
   });
 
   // --- Dashboard ---
@@ -178,7 +180,12 @@
   // --- Orders ---
   const filterStatus = document.getElementById('adm-filter-status');
   filterStatus.addEventListener('change', loadOrders);
+  document.getElementById('adm-order-search').addEventListener('input', filterOrderCards);
   document.getElementById('adm-refresh-orders').addEventListener('click', loadOrders);
+  function filterOrderCards() {
+    const q = document.getElementById('adm-order-search').value.trim().toLowerCase();
+    document.querySelectorAll('#adm-orders-list .order-card-admin').forEach(card => { card.hidden = Boolean(q) && !card.textContent.toLowerCase().includes(q); });
+  }
 
   async function loadOrders() {
     const container = document.getElementById('adm-orders-list');
@@ -239,6 +246,7 @@
         try { await api(`/admin/orders/${encodeURIComponent(b.dataset.id)}/status`, { method: 'PATCH', body: { status: 'dibatalkan' } }); showToast('Pesanan dibatalkan.'); loadOrders(); } catch (e) { showToast(e.message); }
       }));
       container.querySelectorAll('.adm-shipping-btn').forEach(b => b.addEventListener('click', () => openShippingDialog(b.dataset.id)));
+      filterOrderCards();
     } catch (err) {
       container.innerHTML = `<p style="color:var(--danger); text-align:center;">Gagal memuat: ${esc(err.message)}</p>`;
     }
@@ -352,9 +360,79 @@
           try { await api(`/admin/products/${encodeURIComponent(b.dataset.id)}`, { method: 'DELETE' }); showToast('Produk dihapus.'); loadProducts(); } catch (e) { showToast(e.message); }
         });
       });
+      const categorySelect = document.getElementById('adm-product-category');
+      const categories = [...new Set(data.products.map(p => p.category).filter(Boolean))].sort((a,b) => a.localeCompare(b, 'id'));
+      const selectedCategory = categorySelect.value;
+      categorySelect.innerHTML = '<option value="">Semua kategori</option>' + categories.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+      categorySelect.value = selectedCategory;
+      filterProductRows();
     } catch (err) {
       container.innerHTML = `<p style="color:var(--danger);">Gagal: ${esc(err.message)}</p>`;
     }
+  }
+
+  function filterProductRows() {
+    const q = document.getElementById('adm-product-search').value.trim().toLowerCase();
+    const category = document.getElementById('adm-product-category').value;
+    document.querySelectorAll('#adm-products-list tbody tr').forEach(row => {
+      const text = row.textContent.toLowerCase();
+      row.hidden = (q && !text.includes(q)) || (category && !row.children[2].textContent.includes(category));
+    });
+  }
+  document.getElementById('adm-product-search').addEventListener('input', filterProductRows);
+  document.getElementById('adm-product-category').addEventListener('change', filterProductRows);
+
+  // --- Categories ---
+  const categoryList = document.getElementById('adm-categories-list');
+  async function loadCategories() {
+    categoryList.innerHTML = '<p>Memuat kategori...</p>';
+    try {
+      const q = document.getElementById('adm-category-search').value.trim();
+      const data = await api(`/admin/categories${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+      categoryList.innerHTML = data.categories.length ? `<table class="admin-table"><thead><tr><th>Nama</th><th>Deskripsi</th><th>Jumlah Produk</th><th>Aksi</th></tr></thead><tbody>${data.categories.map(c => `<tr><td><strong>${esc(c.name)}</strong></td><td>${esc(c.description || '—')}</td><td>${Number(c.product_count)}</td><td><button class="btn-sm btn-info adm-edit-category" data-id="${c.id}" data-name="${esc(c.name)}" data-description="${esc(c.description || '')}">Edit</button> <button class="btn-sm btn-danger adm-delete-category" data-id="${c.id}" data-name="${esc(c.name)}" data-count="${Number(c.product_count)}">Hapus</button></td></tr>`).join('')}</tbody></table>` : '<p>Belum ada kategori.</p>';
+      categoryList.querySelectorAll('.adm-edit-category').forEach(btn => btn.addEventListener('click', async () => {
+        const name = prompt('Nama kategori:', btn.dataset.name); if (name === null) return;
+        const description = prompt('Deskripsi kategori (opsional):', btn.dataset.description); if (description === null) return;
+        try { await api(`/admin/categories/${btn.dataset.id}`, { method: 'PUT', body: { name, description } }); showToast('Kategori diperbarui.'); loadCategories(); loadProducts(); }
+        catch (err) { showToast(err.message); }
+      }));
+      categoryList.querySelectorAll('.adm-delete-category').forEach(btn => btn.addEventListener('click', async () => {
+        if (!confirm(`Hapus kategori “${btn.dataset.name}”?`)) return;
+        let replacementCategory;
+        if (Number(btn.dataset.count) > 0) { replacementCategory = prompt(`Kategori masih dipakai ${btn.dataset.count} produk. Masukkan nama kategori pengganti yang sudah ada:`); if (!replacementCategory) return; }
+        try { await api(`/admin/categories/${btn.dataset.id}`, { method: 'DELETE', body: replacementCategory ? { replacementCategory } : {} }); showToast('Kategori dihapus.'); loadCategories(); loadProducts(); }
+        catch (err) { showToast(err.message); }
+      }));
+    } catch (err) { categoryList.innerHTML = `<p style="color:var(--danger)">Gagal memuat kategori: ${esc(err.message)}</p>`; }
+  }
+  document.getElementById('adm-category-search').addEventListener('input', loadCategories);
+  document.getElementById('adm-add-category').addEventListener('click', async () => {
+    const name = prompt('Nama kategori baru:'); if (name === null) return;
+    const description = prompt('Deskripsi kategori (opsional):', ''); if (description === null) return;
+    try { await api('/admin/categories', { method: 'POST', body: { name, description } }); showToast('Kategori ditambahkan.'); loadCategories(); loadProducts(); }
+    catch (err) { showToast(err.message); }
+  });
+
+  // --- Analytics ---
+  const analyticsPeriod = document.getElementById('adm-analytics-period');
+  analyticsPeriod.addEventListener('change', () => { document.getElementById('adm-analytics-month-wrap').hidden = analyticsPeriod.value !== 'month'; });
+  document.getElementById('adm-refresh-analytics').addEventListener('click', loadAnalytics);
+  async function loadAnalytics() {
+    const summary = document.getElementById('adm-analytics-summary');
+    summary.innerHTML = '<div class="summary-card"><div class="label">Memuat analitik...</div></div>';
+    const params = new URLSearchParams({ period: analyticsPeriod.value, year: document.getElementById('adm-analytics-year').value || new Date().getFullYear() });
+    if (analyticsPeriod.value === 'month') params.set('month', document.getElementById('adm-analytics-month').value);
+    try {
+      const d = await api(`/admin/analytics?${params}`);
+      const yearSelect = document.getElementById('adm-analytics-year');
+      const selectedYear = params.get('year');
+      yearSelect.innerHTML = d.availableYears.map(y => `<option value="${y}">${y}</option>`).join('');
+      yearSelect.value = selectedYear;
+      summary.innerHTML = `<div class="summary-card"><div class="label">Pendapatan</div><div class="value">Rp ${formatRupiah(d.summary.revenue)}</div></div><div class="summary-card"><div class="label">Pesanan Terbayar</div><div class="value">${d.summary.paidOrders}</div></div><div class="summary-card"><div class="label">Produk Terjual</div><div class="value">${d.summary.totalProductsSold}</div></div><div class="summary-card"><div class="label">Rata-rata Pesanan</div><div class="value">Rp ${formatRupiah(d.summary.averageOrderValue)}</div></div>`;
+      document.getElementById('adm-monthly-stats').innerHTML = d.monthlyStats.some(x => x.revenue) ? `<table class="admin-table"><thead><tr><th>Bulan</th><th>Pesanan</th><th>Unit</th><th>Pendapatan</th></tr></thead><tbody>${d.monthlyStats.map(x => `<tr><td>${x.monthName}</td><td>${x.orderCount}</td><td>${x.unitsSold}</td><td>Rp ${formatRupiah(x.revenue)}</td></tr>`).join('')}</tbody></table>` : '<p>Belum ada penjualan pada tahun ini.</p>';
+      document.getElementById('adm-yearly-stats').innerHTML = d.yearlyStats.length ? `<table class="admin-table"><thead><tr><th>Tahun</th><th>Pesanan</th><th>Unit</th><th>Pendapatan</th></tr></thead><tbody>${d.yearlyStats.map(x => `<tr><td>${x.year}</td><td>${x.orderCount}</td><td>${x.unitsSold}</td><td>Rp ${formatRupiah(x.revenue)}</td></tr>`).join('')}</tbody></table>` : '<p>Belum ada data penjualan.</p>';
+      document.getElementById('adm-top-products').innerHTML = d.topProducts.length ? `<table class="admin-table"><thead><tr><th>Produk</th><th>Kategori</th><th>Terjual</th><th>Pendapatan</th></tr></thead><tbody>${d.topProducts.map(x => `<tr><td>${esc(x.name)}</td><td>${esc(x.category)}</td><td>${x.totalSold}</td><td>Rp ${formatRupiah(x.totalRevenue)}</td></tr>`).join('')}</tbody></table>` : '<p>Belum ada produk terjual pada periode ini.</p>';
+    } catch (err) { summary.innerHTML = `<p style="color:var(--danger)">Gagal memuat analitik: ${esc(err.message)}</p>`; }
   }
 
   // --- Product Form ---

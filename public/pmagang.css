@@ -78,6 +78,7 @@ header.top .wrap {
   align-items: center;
   justify-content: space-between;
   padding: 0.6rem 1rem;
+  gap: 0.75rem;
 }
 
 .brand {
@@ -89,6 +90,7 @@ header.top .wrap {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  flex-shrink: 0;
 }
 
 .brand span {
@@ -103,7 +105,7 @@ header.top .wrap {
 
 .nav {
   display: none;
-  gap: 0.75rem;
+  gap: 0.45rem;
   align-items: center;
 }
 
@@ -111,10 +113,17 @@ header.top .wrap {
   text-decoration: none;
   color: var(--navy);
   font-weight: 500;
-  padding: 0.5rem 1.1rem;
-  line-height: 1.2;
-  border: 2px solid var(--border);
+  font-size: 0.88rem;
+  padding: 0 0.8rem;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  border: 1.5px solid var(--border);
   border-radius: 999px;
+  line-height: 1;
+  transition: all 0.15s ease;
 }
 
 .nav a:hover {
@@ -125,15 +134,20 @@ header.top .wrap {
 .cart-btn {
   background: var(--amber);
   color: var(--navy);
-  border: none;
-  padding: 0.55rem 1rem;
-  border-radius: var(--radius);
+  border: 1.5px solid transparent;
+  padding: 0 0.85rem;
+  height: 36px;
+  border-radius: 8px;
   font-weight: 700;
   font-family: inherit;
+  font-size: 0.88rem;
   cursor: pointer;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  justify-content: center;
+  gap: 0.45rem;
+  white-space: nowrap;
+  transition: background 0.15s ease;
 }
 
 .cart-btn:hover {
@@ -143,45 +157,53 @@ header.top .wrap {
 .cart-btn .n {
   background: var(--navy);
   color: #fff;
-  padding: 0.1rem 0.5rem;
+  padding: 0.1rem 0.45rem;
   border-radius: 999px;
-  font-size: 0.85rem;
+  font-size: 0.8rem;
+  line-height: 1;
 }
 
 /* Hero Section */
 .hero {
   text-align: center;
-  background: var(--navy);
-  padding: 4.5rem 1rem;
+  background-color: #0b1a3e;
+  background-image: url('hero-banner.jpg');
+  background-repeat: no-repeat;
+  background-position: center bottom;
+  background-size: cover;
+  position: relative;
+  padding: 5.5rem 1rem 6rem 1rem;
 }
+
+.hero .wrap {
+  position: relative;
+  z-index: 2;
+  max-width: 720px;
+}
+
 .hero h1 {
   font-family: 'Montserrat', sans-serif;
   font-weight: 700;
   font-size: 2.25rem;
-  line-height: 1.15;
+  line-height: 1.2;
   max-width: 800px;
   margin: 0 auto 1rem auto;
   color: #fff;
-}
-.hero h1 {
-  font-size: 2.25rem;
-  line-height: 1.15;
-  max-width: 800px;
-  margin: 0 auto 1rem auto;
-  color: #fff;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7);
 }
 
 .hero .lead {
-  color: #c9d1e3;
+  color: #dbe3f5;
   max-width: 600px;
   margin: 0 auto 2rem auto;
-  font-size: 1.1rem;
+  font-size: 1.05rem;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
 }
 
 .search input {
   width: 100%;
-  max-width: 500px;
-  padding: 0.85rem 1.1rem;
+  max-width: 520px;
+  padding: 0.9rem 1.2rem;
   border: 2px solid transparent;
   border-radius: var(--radius);
   font-size: 1rem;
@@ -189,17 +211,19 @@ header.top .wrap {
   background: #fff;
   color: var(--fg);
   outline: none;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 
 .search input:focus {
   border-color: var(--amber);
-  box-shadow: 0 0 0 4px rgba(247, 178, 26, 0.3);
+  box-shadow: 0 0 0 4px rgba(247, 178, 26, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 
 .sample-note {
   font-size: 0.85rem;
-  color: #9fabc6;
+  color: #b8c7e6;
   margin-top: 1rem;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
 }
 
 /* Toolbar & Catalog Grid */
@@ -821,19 +845,27 @@ footer .mono {
 .top-actions {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.65rem;
+  flex-shrink: 0;
 }
 
 .auth-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: transparent;
   color: var(--navy);
-  border: 2px solid var(--navy);
-  padding: 0.45rem 1rem;
-  border-radius: var(--radius);
-  font-weight: 700;
+  border: 1.5px solid var(--navy);
+  padding: 0 0.95rem;
+  height: 36px;
+  border-radius: 8px;
+  font-weight: 600;
   font-family: inherit;
-  font-size: 1rem;
+  font-size: 0.88rem;
   cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: all 0.15s ease;
 }
 
 .auth-btn:hover {
@@ -841,16 +873,50 @@ footer .mono {
   color: #fff;
 }
 
-/* Jendela Masuk / Daftar */
+/* Sapaan Pengguna / Customer */
 .user-hello {
-  display: none;
-  font-size: 0.9rem;
-  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--navy);
+  white-space: nowrap;
+  background: var(--soft);
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
 }
 
-@media (min-width: 768px) {
+.user-hello[hidden] {
+  display: none !important;
+}
+
+@media (max-width: 540px) {
+  header.top .wrap {
+    padding: 0.5rem 0.75rem;
+    gap: 0.5rem;
+  }
+  .brand {
+    font-size: 1.15rem;
+    gap: 0.35rem;
+  }
+  .brand img {
+    height: 36px;
+  }
+  .top-actions {
+    gap: 0.45rem;
+  }
   .user-hello {
-    display: inline;
+    font-size: 0.78rem;
+    padding: 0.25rem 0.55rem;
+    max-width: 130px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .auth-btn {
+    height: 32px;
+    padding: 0 0.7rem;
+    font-size: 0.82rem;
   }
 }
 
@@ -927,6 +993,42 @@ footer .mono {
   box-shadow: 0 0 0 3px rgba(247, 178, 26, 0.3);
 }
 
+.password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-top: 0.25rem;
+}
+
+.password-wrap input {
+  margin-top: 0 !important;
+  padding-right: 2.75rem !important;
+}
+
+.btn-toggle-pw {
+  position: absolute;
+  right: 0.5rem;
+  background: none;
+  border: none;
+  padding: 0.35rem;
+  cursor: pointer;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  line-height: 1;
+  transition: color 0.15s ease;
+}
+
+.btn-toggle-pw:hover {
+  color: var(--navy);
+}
+
+.btn-toggle-pw:focus-visible {
+  outline: 2px solid var(--amber);
+}
+
 .auth-hint {
   display: block;
   margin-top: 0.25rem;
@@ -985,8 +1087,10 @@ footer .mono {
 .btn-top {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.35rem;
-  padding: 0.45rem 0.85rem;
+  padding: 0 0.8rem;
+  height: 36px;
   border-radius: 8px;
   border: 1px solid var(--border);
   background: var(--surface);
@@ -994,6 +1098,7 @@ footer .mono {
   font-size: 0.88rem;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.15s ease;
 }
 
@@ -1127,4 +1232,83 @@ footer .mono {
   background: #f1f5f9;
   color: #475569;
   border-color: #cbd5e1;
+}
+
+/* ============================================================
+   Floating Shop Controls (Pesanan Saya & Keranjang di /shop)
+   ============================================================ */
+.floating-shop-actions {
+  position: fixed;
+  bottom: 1.5rem;
+  right: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  z-index: 900;
+}
+
+.floating-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.15rem;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.88rem;
+  font-family: inherit;
+  cursor: pointer;
+  border: none;
+  box-shadow: 0 6px 20px rgba(15, 27, 56, 0.22);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.floating-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(15, 27, 56, 0.32);
+}
+
+.floating-orders-btn {
+  background: var(--surface);
+  color: var(--navy);
+  border: 1px solid var(--border);
+}
+
+.floating-cart-btn {
+  background: var(--amber);
+  color: var(--navy-deep);
+}
+
+.floating-cart-btn .n {
+  background: var(--navy);
+  color: #fff;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  line-height: 1;
+}
+
+@media (max-width: 600px) {
+  .floating-shop-actions {
+    bottom: 1rem;
+    right: 1rem;
+    gap: 0.5rem;
+  }
+  .floating-text {
+    display: none;
+  }
+  .floating-btn {
+    padding: 0;
+    border-radius: 50%;
+    width: 48px;
+    height: 48px;
+    justify-content: center;
+    position: relative;
+  }
+  .floating-cart-btn .n {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    font-size: 0.7rem;
+    padding: 0.15rem 0.4rem;
+  }
 }

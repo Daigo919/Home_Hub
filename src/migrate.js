@@ -130,8 +130,42 @@ async function runMigration() {
     );
     if (shippingIndex.length === 0) await conn.query('CREATE INDEX idx_order_shipping ON orders (shipping_status)');
 
+    // 7. Tabel categories (migrasi V4)
+    console.log('Membuat tabel categories dan migrasi data kategori...');
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS categories (
+        id          INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        name        VARCHAR(60)  NOT NULL UNIQUE,
+        description VARCHAR(255) NULL,
+        created_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        INDEX idx_category_name (name)
+      ) ENGINE=InnoDB
+    `);
+
+    // Migrasikan kategori yang ada dari tabel products
+    await conn.query(`
+      INSERT IGNORE INTO categories (name)
+      SELECT DISTINCT category FROM products
+      WHERE category IS NOT NULL AND TRIM(category) != ''
+    `);
+
+    // Deskripsi bawaan untuk kategori utama
+    const defaultDescriptions = [
+      ['Dapur', 'Peralatan memasak dan kebutuhan dapur rumah tangga'],
+      ['Pendingin', 'Kipas angin, AC, dan penyejuk ruangan hemat listrik'],
+      ['Pakaian', 'Mesin cuci, setrika, dan perawatan pakaian'],
+      ['Kebersihan', 'Penyedot debu dan alat kebersihan rumah tangga']
+    ];
+    for (const [name, desc] of defaultDescriptions) {
+      await conn.query(
+        "UPDATE categories SET description = ? WHERE name = ? AND (description IS NULL OR description = '')",
+        [desc, name]
+      );
+    }
+
     await conn.query('COMMIT');
-    console.log('Migrasi skema database V2/V3 berhasil.');
+    console.log('Migrasi skema database V2/V3/V4 berhasil.');
   } catch (err) {
     await conn.query('ROLLBACK');
     console.error('Migrasi gagal:', err);

@@ -48,7 +48,7 @@ function requireAdminPage(req, res, next) {
   if (!token) return res.redirect('/');
   try {
     const payload = jwt.verify(token, process.env.JWT_SECRET);
-    if ((payload.role || 'customer') !== 'admin') return res.redirect('/');
+    if ((payload.role || 'customer') !== 'admin') return res.redirect('/shop');
     req.userId = payload.sub;
     req.userRole = payload.role;
     next();
